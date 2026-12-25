@@ -21,7 +21,7 @@ sealed interface AccountState {
 object StatusText {
     data class Bar(val text: String, val tooltip: String, val error: Boolean)
 
-    fun bar(server: RuntimeStatus, account: AccountState, waiting: Int = 0): Bar {
+    fun bar(server: RuntimeStatus, account: AccountState, waiting: Int = 0, billing: Billing.Status? = null): Bar {
         val who = when (account) {
             is AccountState.Known -> when (val value = account.account) {
                 is Account.SignedIn -> " · ${value.organization}"
@@ -29,6 +29,8 @@ object StatusText {
             }
             else -> ""
         }
+        val balance = billing?.takeIf { (account as? AccountState.Known)?.account is Account.SignedIn }
+        val credits = balance?.let { " · ${it.credits} credits${if (it.low) " (low)" else ""}" } ?: ""
         val state = when (server) {
             is RuntimeStatus.Failed -> " · stopped"
             is RuntimeStatus.Starting, is RuntimeStatus.Restarting -> " · starting…"
@@ -38,9 +40,10 @@ object StatusText {
         val tooltip = listOfNotNull(
             serverLine(server),
             accountLine(account),
+            balance?.let { "Balance: ${it.credits} credits (${it.plan} plan)${if (it.low) ", running low" else ""}" },
             if (waiting > 0) "$waiting waiting for your approval in the chat" else null,
         ).joinToString("\n")
-        return Bar("Kete$who$state$approvals", tooltip, server is RuntimeStatus.Failed)
+        return Bar("Kete$who$credits$state$approvals", tooltip, server is RuntimeStatus.Failed)
     }
 
     fun serverLine(server: RuntimeStatus): String = when (server) {

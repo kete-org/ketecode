@@ -109,6 +109,7 @@ const allowlist: Readonly<Record<string, { readonly category: Category; readonly
   "packages/util/src/flock.ts": { category: "data-dir", reason: "lock files in kete's state dirs" },
   "packages/util/src/global.ts": { category: "data-dir", reason: "creates kete's global data/config/cache/state dirs" },
   "packages/util/src/kete/account.ts": { category: "data-dir", reason: "the account file in kete's config dir" },
+  "packages/util/src/kete/billing.ts": { category: "data-dir", reason: "the billing cache in kete's config dir; no billing requests in job mode" },
   "packages/util/src/kete/runtime-registration.ts": { category: "data-dir", reason: "the installation id in kete's state; registration is off in job mode" },
   "packages/util/src/kete/secret-store.ts": { category: "data-dir", reason: "the file fallback secret store in kete's data dir" },
   "packages/util/src/kete/sync/approvals.ts": { category: "data-dir", reason: "the managed-config approvals file in kete's config dir" },

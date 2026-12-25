@@ -51,6 +51,8 @@ const Handlers = Runtime.handlers(Commands, {
   login: () => import("./kete/login"), // kete_change
   logout: () => import("./kete/logout"), // kete_change
   whoami: () => import("./kete/whoami"), // kete_change
+  usage: () => import("./kete/billing").then((module) => ({ default: module.usageCommand })), // kete_change
+  billing: () => import("./kete/billing"), // kete_change
   sandbox: () => import("./kete/sandbox"), // kete_change
   completion: () => import("./kete/completion-command"), // kete_change
   bug: () => import("./kete/bug"), // kete_change

@@ -3,7 +3,7 @@ import { expect, test } from "bun:test"
 import { RGBA } from "@opentui/core"
 import { testRender } from "@opentui/solid"
 import type { Context } from "@opencode/plugin/tui/context"
-import { account, KeteBalance } from "../../src/kete/balance"
+import balance, { account, KeteBalance } from "../../src/kete/balance"
 
 function context(metadata?: Record<string, unknown>) {
   const color = RGBA.fromInts(200, 200, 200)
@@ -62,4 +62,22 @@ test("shows nothing without a platform account", async () => {
   expect((await frame(context())).trim()).toBe("")
   expect(account({ balance_micros: "12", currency: "USD" })).toBeUndefined()
   expect(account(undefined)).toBeUndefined()
+})
+
+test("billing warnings become a toast; a refusal's notice doesn't repeat the session error", () => {
+  const listeners: Array<(event: { details: unknown }) => void> = []
+  const toasts: unknown[] = []
+  void balance.setup(
+    {
+      data: { listen: (listener: (event: { details: unknown }) => void) => listeners.push(listener) },
+      ui: { slot: () => () => {}, toast: { show: (toast: unknown) => toasts.push(toast) } },
+    } as unknown as Context,
+  )
+  const send = (kind: string) =>
+    listeners.forEach((listener) =>
+      listener({ details: { type: "rpc.kete.billing.notice", data: { sessionID: "ses_1", kind, message: `about ${kind}` } } }),
+    )
+  send("low-balance")
+  send("credits-exhausted")
+  expect(toasts).toEqual([{ variant: "warning", message: "about low-balance", sessionID: "ses_1" }])
 })

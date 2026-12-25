@@ -4,6 +4,7 @@ import { mkdtemp, rm, stat } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { KeteAccount } from "@opencode/util/kete/account"
+import { KeteBilling } from "@opencode/util/kete/billing"
 import type { KeteSecretStore } from "@opencode/util/kete/secret-store"
 import { KeteSyncCache } from "@opencode/util/kete/sync/cache"
 import { AccountFlow } from "../../src/kete/account-flow"
@@ -171,6 +172,7 @@ describe("kete login and logout", () => {
     expect(session.output).toContain("Synced 1 agent managed by Kete Labs.")
     const cache = KeteSyncCache.file(session.io.account.config, org)
     expect(await exists(cache)).toBe(true)
+    expect((await KeteBilling.load(session.io.account))?.cached.billing).toBeNull()
 
     await AccountFlow.logout(session.io)
     expect(await exists(cache)).toBe(false)
