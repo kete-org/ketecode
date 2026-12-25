@@ -8,11 +8,13 @@ import path from "node:path"
 import { Effect, Option } from "effect"
 import { Brand } from "@opencode/util/kete/brand"
 import { KeteAccount } from "@opencode/util/kete/account"
+import { KeteOffline } from "@opencode/util/kete/offline"
 import { Global } from "@opencode/util/global"
 import { KeteSyncCache } from "@opencode/util/kete/sync/cache"
 import { KeteSyncSkills } from "@opencode/util/kete/sync/skills"
 import { Commands } from "../commands/commands"
 import { Runtime } from "../framework/runtime"
+import { OPENCODE_VERSION } from "../version"
 import { KeteSkillFlow } from "./skill-flow"
 
 const realDeps = (): KeteSkillFlow.Deps => ({
@@ -48,6 +50,16 @@ const realDeps = (): KeteSkillFlow.Deps => ({
       organizations.filter(KeteSyncCache.validOrganization).map((organization) => KeteSyncSkills.present(Global.Path.config, organization)),
     )
     return new Set(slugs.flatMap((set) => [...set]))
+  },
+  version: OPENCODE_VERSION,
+  marketplace: async () => {
+    if (KeteOffline.enabled()) return { refused: KeteOffline.refuse(`${Brand.cliName} skill`) }
+    const options = KeteAccount.defaults()
+    const account = await KeteAccount.read(options)
+    if (!account) return { refused: `marketplace skills need a ${Brand.displayName} account; run \`${Brand.cliName} login\`` }
+    const key = await KeteAccount.key(options, account)
+    if (!key) return { refused: `this device's key is missing from its store; run \`${Brand.cliName} login\` again` }
+    return { platform: account.platform_url, key }
   },
 })
 

@@ -167,14 +167,14 @@ export const specs = [
     ],
   }),
   Spec.make("skill", {
-    description: "Install, list, update and remove skills from a git repository or a local folder",
+    description: "Install, list, update and remove skills from a git repository, a local folder or the skills marketplace",
     commands: [
       Spec.make("add", {
-        description: `Install a skill after showing what it contains; pinned to the commit in skills.lock.json. Nothing in it runs at install`,
+        description: `Install a skill after showing what it contains; pinned to the commit or version in skills.lock.json. Nothing in it runs at install`,
         params: {
-          source: Argument.String("source").pipe(Argument.withDescription("A git URL (https://, ssh://, git@host:path), owner/repo on GitHub, or a local folder")),
+          source: Argument.String("source").pipe(Argument.withDescription("A git URL (https://, ssh://, git@host:path), owner/repo on GitHub, marketplace:<slug>, or a local folder")),
           path: Flag.String("path").pipe(Flag.withDescription("Folder inside the source that holds SKILL.md"), Flag.optional),
-          ref: Flag.String("ref").pipe(Flag.withDescription("Branch, tag or commit of a git source (default: its default branch)"), Flag.optional),
+          ref: Flag.String("ref").pipe(Flag.withDescription("Branch, tag or commit of a git source (default: its default branch), or a marketplace version (default: the latest)"), Flag.optional),
           name: Flag.String("name").pipe(Flag.withDescription("Name to install it as (default: the name in SKILL.md, else the folder name)"), Flag.optional),
           global: Flag.Boolean("global").pipe(Flag.withDescription("Install for every project (the global config folder)"), Flag.withDefault(false)),
           yes: Flag.Boolean("yes").pipe(Flag.withDescription("Install without asking (an organization policy can still require it)"), Flag.withDefault(false)),
@@ -185,7 +185,7 @@ export const specs = [
         params: { global: Flag.Boolean("global").pipe(Flag.withDescription("List the global skills"), Flag.withDefault(false)) },
       }),
       Spec.make("update", {
-        description: "Update installed skills to the latest commit of their ref, showing what changed first",
+        description: "Update installed skills to the latest commit of their ref or marketplace version, showing what changed first",
         params: {
           name: Argument.String("name").pipe(Argument.withDescription("Skill to update (default: all)"), Argument.optional),
           global: Flag.Boolean("global").pipe(Flag.withDescription("Update the global skills"), Flag.withDefault(false)),

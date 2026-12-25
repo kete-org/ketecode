@@ -6,6 +6,10 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **Marketplace skills from the terminal:** `kete skill add marketplace:<slug>` installs a skill from the
+  Kete marketplace after showing its files, scripts and what its publisher says it runs and contacts.
+  `--ref 1.2.0` pins a version, and `kete skill list`, `update` and `remove` work on it too. You need to be
+  signed in, and your organization's marketplace policy applies.
 - **Raise or lower reasoning effort:** Alt+. and Alt+, step the model variant up and down and stop at
   the ends (Ctrl+T still cycles). See `docs/terminal-keys.md`.
 - **`/keymap debug`** shows, for each key you press, the key Kete read, the raw bytes and the command
