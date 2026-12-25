@@ -137,6 +137,7 @@ import { KeteDoctor } from "../kete/doctor.js" // kete_change
 import { KeteHandshake } from "../kete/handshake.js" // kete_change
 import { KeteContextBreakdown } from "../kete/context-breakdown.js" // kete_change
 import { KeteGitCommands } from "../kete/git-commands.js" // kete_change
+import { KeteLoop } from "../kete/loop.js" // kete_change
 import { KeteOutputStyles } from "../kete/output-styles.js" // kete_change
 import { KetePlanApproval } from "../kete/plan-approval.js" // kete_change
 import { KeteAutoMemory } from "../kete/auto-memory.js" // kete_change
@@ -361,6 +362,8 @@ const pre = [
   KeteHandshake.Plugin,
   // kete_change: built-in /commit and /pr prompt commands; see kete/git-commands.ts
   KeteGitCommands.Plugin,
+  // kete_change: /loop repeats a task on the schedule engine; see kete/loop.ts
+  KeteLoop.Plugin,
   // kete_change: kete.outputStyle text at the end of the system prompt; see kete/output-styles.ts
   KeteOutputStyles.Plugin,
   // kete_change: present_plan ends Plan mode once the user approves the plan; see kete/plan-approval.ts
