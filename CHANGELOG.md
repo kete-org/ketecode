@@ -6,6 +6,9 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **Live output for scripts and CI:** `kete run --format stream-json` prints text as it is written and ends with a
+  `result` line: status, exit code, answer, cost, tokens and duration. `--format json` is unchanged. See
+  `docs/run-output.md`.
 - **Repeat a task:** `/loop 10m check the build` runs a task now and again every 10 minutes for a day, and
   `/loop stop` ends it. It needs `"experimental": { "schedules": true }` in your config. See `docs/loop.md`.
 - **Raise or lower reasoning effort:** Alt+. and Alt+, step the model variant up and down and stop at

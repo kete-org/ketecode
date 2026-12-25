@@ -15,6 +15,7 @@ import { errorMessage } from "../util/error"
 import * as KetePermissionMode from "../kete/permission-mode" // kete_change
 import { KeteAddDirCli } from "../kete/add-dir" // kete_change
 import { KeteFolderTrustCli } from "../kete/folder-trust" // kete_change
+import type { KeteRunStream } from "../kete/run-stream" // kete_change
 
 export type RunCommandInput = {
   server: ServerConnection.Resolved
@@ -29,6 +30,7 @@ export type RunCommandInput = {
   title?: string
   thinking?: boolean
   auto?: boolean
+  stream?: KeteRunStream.Stream // kete_change: --format stream-json (kete/run-stream.ts)
   permissionMode?: KetePermissionMode.Mode // kete_change
   addDirs?: string[] // kete_change: --add-dir folders, absolute (kete/add-dir.ts)
   trustProjectConfig?: boolean // kete_change: run-trusted (kete/folder-trust.ts)
@@ -176,6 +178,7 @@ async function execute(input: RunCommandInput, prepared: Prepared, endpoint: End
     variant,
     thinking: input.thinking ?? false,
     format: input.format,
+    stream: input.stream, // kete_change
     auto: input.auto ?? false,
     attached: options.attached ?? true,
     compatibility: options.compatibility,
@@ -276,8 +279,10 @@ async function renderToolError(part: SessionMessageAssistantTool, directory: str
 }
 
 /** @internal Used by the V1 command boundary before a Session exists. */
-export function reportRunError(input: Pick<RunCommandInput, "format">, message: string, sessionID?: string) {
+export function reportRunError(input: Pick<RunCommandInput, "format" | "stream">, message: string, sessionID?: string) { // kete_change: stream
   process.exitCode = 1
+  if (input.stream?.closed()) return // kete_change: nothing follows the result line
+  input.stream?.record("error", { sessionID, error: { type: "unknown", message } }) // kete_change
   if (input.format === "json") {
     process.stdout.write(
       JSON.stringify({
