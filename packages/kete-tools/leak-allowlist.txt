@@ -35,6 +35,8 @@ packages/tui/src/component/usage.tsx:display-name
 # Temporary file names written beside a copied file's destination and renamed over it, never a folder users see.
 packages/core/src/environment/local.ts:project-dir
 packages/core/src/tool/plugin/machine.ts:project-dir
+# The client library's `OpenCode` namespace in a multi-line import, not text a user sees.
+packages/cli/src/commands/handlers/machine/common.ts:display-name
 # The opencode.ai host in a comparison, not a project directory.
 packages/core/src/model-resolver.ts:project-dir
 # Rewritten to Kete Code's attribution by core/src/kete/attribution.ts, which matches this exact value.
