@@ -1,6 +1,7 @@
 # GET /api/v1/billing (platform API v1, additive)
 
-Source of truth: `packages/shared/src/api/v1/billing.ts` in kete-code-platform.
+Source of truth: `packages/shared/src/api/v1/billing.ts` in kete-code-platform (`BillingResponse`).
+Added 2026-12-25 for `kete usage`, `kete billing` and the editor extensions.
 Auth: `Authorization: Bearer <kete key>` (user or cli key), like `/api/v1/me`. Job keys: 403 `forbidden`.
 Errors: the standard error shape. 404 `not_found` = the deployment has the new pricing off: hide everything billing-related, silently.
 Decode leniently: unknown fields are ignored and v1 only gains optional fields.
