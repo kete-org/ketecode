@@ -81,6 +81,8 @@ export function authorizeURL(input: {
   state: string
   challenge: string
   device: string
+  /** Sign in to this organization instead of the one the portal has open. */
+  organization?: string
 }) {
   const url = new URL(`${input.platform}/cli/authorize`)
   url.searchParams.set("port", String(input.port))
@@ -88,6 +90,7 @@ export function authorizeURL(input: {
   url.searchParams.set("code_challenge", input.challenge)
   url.searchParams.set("code_challenge_method", "S256")
   url.searchParams.set("device_name", input.device)
+  if (input.organization) url.searchParams.set("organization", input.organization)
   return url.href
 }
 
@@ -258,6 +261,14 @@ const MeResponse = Schema.Struct({
 })
 export type Me = typeof MeResponse.Type
 
+// packages/shared/src/api/v1/organizations.ts (docs/platform/organizations-v1.md).
+const OrganizationsResponse = Schema.Struct({
+  organizations: Schema.Array(
+    Schema.Struct({ id: Schema.String, name: Schema.String, personal: Schema.Boolean, role: Schema.String, current: Schema.Boolean }),
+  ),
+})
+export type Organization = (typeof OrganizationsResponse.Type)["organizations"][number]
+
 type Fetch = (input: string, init: RequestInit) => Promise<Response>
 
 export class PlatformError extends Error {
@@ -312,6 +323,21 @@ export async function me(input: { platform: string; key: string; fetch?: Fetch }
   const body = Schema.decodeUnknownOption(MeResponse)(await response.json().catch(() => undefined))
   if (body._tag === "None") throw new PlatformError("The platform sent an unexpected account response.", "invalid_response")
   return body.value
+}
+
+/** The organizations the key's owner belongs to. */
+export async function organizations(input: { platform: string; key: string; fetch?: Fetch }) {
+  const response = await call(input.platform, "/api/v1/organizations", {
+    fetch: input.fetch,
+    method: "GET",
+    headers: { authorization: `Bearer ${input.key}`, accept: "application/json" },
+  })
+  if (response.status === 404)
+    throw new PlatformError(`The platform at ${input.platform} can't list organizations yet.`, "rejected")
+  if (!response.ok) throw await failure(input.platform, response, "organization list")
+  const body = Schema.decodeUnknownOption(OrganizationsResponse)(await response.json().catch(() => undefined))
+  if (body._tag === "None") throw new PlatformError("The platform sent an unexpected organization list.", "invalid_response")
+  return body.value.organizations
 }
 
 async function call(platform: string, path: string, init: RequestInit & { fetch?: Fetch }) {
