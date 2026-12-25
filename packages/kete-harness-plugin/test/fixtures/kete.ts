@@ -1,7 +1,8 @@
 // Kete-owned test fixture: the `kete` the run-mode tests drive, and a throwaway pipeline workspace.
 // `KETE_TEST_BIN` names a built kete (CI builds the Linux binary); otherwise a wrapper runs the CLI
 // from this repository's source with Bun (its server child inherits BUN_OPTIONS, so it finds the
-// CLI's bunfig preload too).
+// CLI's bunfig preload too). From source full_codemode is on, unlike in releases, and would move the
+// tools the fake model calls inside `execute`; the wrapper turns it off.
 
 import { spawnSync } from "node:child_process"
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
@@ -17,7 +18,7 @@ export function keteBinary(dir: string): string {
   const wrapper = path.join(dir, "kete")
   writeFileSync(
     wrapper,
-    `#!/bin/sh\nBUN_OPTIONS="--config=${path.join(cli, "bunfig.toml")}" exec "${process.execPath}" "${path.join(cli, "src/index.ts")}" "$@"\n`,
+    `#!/bin/sh\nexport KETE_FLAGS=-full_codemode\nBUN_OPTIONS="--config=${path.join(cli, "bunfig.toml")}" exec "${process.execPath}" "${path.join(cli, "src/index.ts")}" "$@"\n`,
   )
   chmodSync(wrapper, 0o755)
   return wrapper
