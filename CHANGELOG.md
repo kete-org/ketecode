@@ -6,6 +6,9 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **Live output for scripts and CI:** `kete run --format stream-json` prints text as it is written and ends with a
+  `result` line: status, exit code, answer, cost, tokens and duration. `--format json` is unchanged. See
+  `docs/run-output.md`.
 - **Raise or lower reasoning effort:** Alt+. and Alt+, step the model variant up and down and stop at
   the ends (Ctrl+T still cycles). See `docs/terminal-keys.md`.
 - **`/keymap debug`** shows, for each key you press, the key Kete read, the raw bytes and the command

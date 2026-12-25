@@ -4,6 +4,7 @@ import { Runtime } from "../../framework/runtime"
 import { ServerConnection } from "../../services/server-connection"
 import * as KetePermissionMode from "../../kete/permission-mode" // kete_change
 import { KeteAddDirCli } from "../../kete/add-dir" // kete_change
+import { KeteRunStream } from "../../kete/run-stream" // kete_change
 import { KeteFolderTrustCli } from "../../kete/folder-trust" // kete_change
 import { KeteJobProjectConfig } from "../../kete/job-project-config" // kete_change
 
@@ -13,6 +14,10 @@ export default Runtime.handler(Commands.commands.run, (input) =>
     // kete_change: --auto is the "auto" permission mode; --dangerously-skip-permissions is the bypass
     const permissionMode = yield* Effect.try({ try: () => KetePermissionMode.fromFlags(input), catch: (error) => (error instanceof Error ? error : new Error(String(error))) })
     const addDirs = yield* Effect.try({ try: () => KeteAddDirCli.prepare(input.addDir), catch: (error) => (error instanceof Error ? error : new Error(String(error))) }) // kete_change: --add-dir folders as absolute paths; refused in a job
+    // kete_change start: --format stream-json is json plus a stream (kete/run-stream.ts)
+    const stream = input.format === "stream-json" ? KeteRunStream.make() : undefined
+    const format = input.format === "stream-json" ? "json" : input.format
+    // kete_change end
     const separator = process.argv.indexOf("--", 2)
     // kete_change start: --trust-project-config trusts the folder for this run, on a private server (kete/folder-trust.ts).
     // --server and --standalone are global flags since v2.2, so they are read here to check them against the trust.
@@ -33,9 +38,9 @@ export default Runtime.handler(Commands.commands.run, (input) =>
     }).pipe(
       // kete_change end
       Effect.tapError((error) => Effect.logError("run could not resolve its server", { cause: error })),
-      Effect.catch((error) => Effect.sync(() => reportRunError(input, error.message))),
+      Effect.catch((error) => Effect.sync(() => reportRunError({ format, stream }, error.message))), // kete_change
     )
-    if (!server) return
+    if (!server) return stream?.finish() // kete_change
     yield* Effect.promise(() =>
       runNonInteractive({
         server,
@@ -45,7 +50,8 @@ export default Runtime.handler(Commands.commands.run, (input) =>
         fork: input.fork,
         model: Option.getOrUndefined(input.model),
         agent: Option.getOrUndefined(input.agent),
-        format: input.format,
+        format, // kete_change
+        stream, // kete_change
         file: [...input.file],
         title: Option.getOrUndefined(input.title),
         thinking: input.thinking,
@@ -54,6 +60,7 @@ export default Runtime.handler(Commands.commands.run, (input) =>
         addDirs, // kete_change
         trustProjectConfig, // kete_change
       }),
-    )
+    ).pipe(Effect.onInterrupt(() => Effect.sync(() => stream?.interrupt()))) // kete_change
+    stream?.finish() // kete_change
   }),
 )
