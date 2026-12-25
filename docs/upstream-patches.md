@@ -2015,10 +2015,10 @@ textarea stops using display-column offsets, `columnOf`/`indexOf` in `vim-prompt
 
 | File | Change | Why no seam |
 | --- | --- | --- |
-| `cli/src/index.ts` | Handler map entries for `usage` and `billing` | the handler map is a literal |
+| `cli/src/index.ts` | Handler map entries for `usage`, `billing` and `org` | the handler map is a literal |
 | `core/src/plugin/internal.ts` | Import; `KeteBillingPlugin` in `post`, after `KeteAgentSync` | internal plugin list |
 | `cli/src/run/noninteractive.ts` (and its test) | Import; a `kete.billing` warning event prints one line to stderr | the event loop has no hook |
 
-**Sync checklist:** check that upstream hasn't added a top-level `usage` or `billing` command, and that the
+**Sync checklist:** check that upstream hasn't added a top-level `usage`, `billing` or `org` command, and that the
 `retry` hook still runs for errors that aren't retryable (the question depends on it; `core/test/kete/billing.test.ts`
 covers the hook, not the runner).

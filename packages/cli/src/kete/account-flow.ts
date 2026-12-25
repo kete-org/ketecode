@@ -10,6 +10,7 @@ import { parse } from "jsonc-parser"
 import { Brand } from "@opencode/util/kete/brand"
 import { KeteAccount } from "@opencode/util/kete/account"
 import { KeteBilling } from "@opencode/util/kete/billing"
+import { printable } from "@opencode/util/kete/share"
 import { KeteRuntimeRegistration } from "@opencode/util/kete/runtime-registration"
 import { KeteSyncApprovals } from "@opencode/util/kete/sync/approvals"
 import { KeteSyncCache } from "@opencode/util/kete/sync/cache"
@@ -40,6 +41,8 @@ export async function login(
     open?: (url: string) => Promise<void>
     timeout?: number
     ssh: boolean
+    /** `kete org switch`: the only organization this sign-in may end in. */
+    organization?: { readonly id: string; readonly name: string }
   },
 ) {
   const previous = await KeteAccount.read(io.account).catch(() => undefined)
@@ -50,7 +53,7 @@ export async function login(
   const state = CliLogin.state()
   const device = CliLogin.deviceName()
   const callback = CliLogin.listen({ state, port: input.port, timeout: input.timeout })
-  const url = CliLogin.authorizeURL({ platform, port: callback.port, state, challenge: verifier.challenge, device })
+  const url = CliLogin.authorizeURL({ platform, port: callback.port, state, challenge: verifier.challenge, device, organization: input.organization?.id })
 
   io.print(`Signing in to ${Brand.displayName} at ${platform}`)
   if (previous) io.print(`You are signed in to ${previous.organization.name}; signing in again replaces that account.`)
@@ -68,6 +71,15 @@ export async function login(
   const token = await callback.code
     .then((code) => CliLogin.exchange({ platform, code, verifier: verifier.verifier, device, fetch: io.fetch }))
     .finally(callback.close)
+  if (input.organization && token.organization.id !== input.organization.id) {
+    const left = await CliLogin.revoke({ platform, key: token.api_key, fetch: io.fetch }).then(
+      () => "",
+      () => ` Revoke key ${token.key_id} in the portal at ${platform}.`,
+    )
+    throw new CliLogin.LoginError(
+      `The platform signed in to another organization instead of ${printable(input.organization.name)}, so nothing changed here.${left}`,
+    )
+  }
   const saved = await KeteAccount.save(
     io.account,
     {

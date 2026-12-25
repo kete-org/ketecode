@@ -1,9 +1,10 @@
 ---
 module: billing
-paths: [packages/util/src/kete/billing.ts, packages/schema/src/kete/billing.ts, packages/core/src/kete/billing.ts, packages/cli/src/kete/billing.ts, packages/cli/src/kete/billing-flow.ts, packages/tui/src/kete/balance.tsx, packages/kete-vscode/src/billing.ts, packages/kete-jetbrains/src/main/kotlin/ai/ketecode/jetbrains/core/Billing.kt]
+paths: [packages/util/src/kete/billing.ts, packages/schema/src/kete/billing.ts, packages/core/src/kete/billing.ts, packages/cli/src/kete/billing.ts, packages/cli/src/kete/billing-flow.ts, packages/cli/src/kete/org.ts, packages/cli/src/kete/org-flow.ts, packages/tui/src/kete/balance.tsx, packages/kete-vscode/src/billing.ts, packages/kete-jetbrains/src/main/kotlin/ai/ketecode/jetbrains/core/Billing.kt]
 verified-at: 792061b7c5
 ---
 ## Quick answers
+- How does `kete org switch` work? A key belongs to one organization, so it is a browser sign-in to the other one (`cli/src/kete/org-flow.ts` → `AccountFlow.login` with `organization`), then the old key is revoked. A refused or failed switch keeps the current sign-in.
 - Where do the plan, balance and entitlements come from? `GET /api/v1/billing` with the account key (`docs/platform/billing-v1.md`), through `KeteBilling.refresh` (`util/src/kete/billing.ts`), cached in `<config>/managed/<org id>/billing.json`. The CLI, `kete login` and the runtime share that file; `kete logout` removes the folder.
 - What does a 404 mean? The platform has pricing off: cached as `billing: null`, and nothing about billing is shown.
 - How often does the runtime ask? At startup when the copy is over an hour old, then hourly, and on `rpc.kete.account.changed`. Not in offline mode or job mode.

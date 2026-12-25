@@ -8,6 +8,8 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 - **`kete usage`** shows your plan, credit balance and cloud hours (`--format json` for scripts), and
   **`kete billing`** opens your organization's billing page.
+- **`kete org list`** shows the organizations you belong to, and **`kete org switch <name>`** signs in to
+  another one and revokes the current key.
 - **Running out of credits:** Kete warns once per session when your balance falls below 20% of your
   plan's allowance, or when a plan that doesn't renew is about to end. When a request is refused for
   lack of credits, the message links to the billing page and Kete asks before continuing on a cheaper
