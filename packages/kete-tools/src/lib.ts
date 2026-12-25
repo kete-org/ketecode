@@ -109,6 +109,7 @@ export function isKeteOwned(file: string): boolean {
     normalized === "docs/transcript-search.md" ||
     normalized === "docs/vim-mode.md" ||
     normalized === "docs/run-output.md" ||
+    normalized === "docs/loop.md" ||
     normalized === "docs/home-notices.md" ||
     normalized === "docs/sharing.md" ||
     // The desktop Code | Work programme plan.
