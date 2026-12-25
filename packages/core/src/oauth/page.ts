@@ -56,6 +56,19 @@ export function error(detail: string, options?: CallbackPageOptions) {
   })
 }
 
+export function cancelled(options?: CallbackPageOptions) {
+  const provider = options?.provider
+  return renderDocument({
+    title: "Authorization cancelled",
+    body: renderCard({
+      status: "cancelled",
+      headline: "Authorization cancelled",
+      message: provider ? `You didn't connect OpenCode to ${escapeHtml(provider)}.` : "OpenCode wasn't connected.",
+      footnote: "You can close this window.",
+    }),
+  })
+}
+
 export interface BootstrapOptions {
   /** Same-origin path the in-browser script POSTs the parsed callback to. */
   tokenPath: string
@@ -83,7 +96,7 @@ export function bootstrap(options: BootstrapOptions) {
 
 export * as OauthCallbackPage from "./page.js"
 
-type Status = "pending" | "success" | "error"
+type Status = "pending" | "success" | "error" | "cancelled"
 
 // kete_change start: Kete Code wordmark in place of OpenCode's
 function renderCard(input: { status: Status; headline: string; message: string; detail?: string; footnote: string }) {
@@ -94,6 +107,7 @@ function renderCard(input: { status: Status; headline: string; message: string; 
         <span class="icon icon-pending">${ICON_SPINNER}</span>
         <span class="icon icon-success">${ICON_CHECK}</span>
         <span class="icon icon-error">${ICON_CROSS}</span>
+        <span class="icon icon-cancelled">${ICON_DASH}</span>
       </div>
       <h1 class="headline" id="oc-headline">${escapeHtml(input.headline)}</h1>
       <p class="message" id="oc-message">${input.message}</p>
@@ -238,10 +252,12 @@ const STYLES = `
   .icon svg { display: block; }
   .card[data-status="pending"] .icon-pending,
   .card[data-status="success"] .icon-success,
-  .card[data-status="error"] .icon-error { display: block; }
+  .card[data-status="error"] .icon-error,
+  .card[data-status="cancelled"] .icon-cancelled { display: block; }
   .icon-success { color: var(--oc-success); }
   .icon-error { color: var(--oc-error); }
   .icon-pending { color: var(--oc-text-weak); }
+  .icon-cancelled { color: var(--oc-icon-base); }
   .headline { margin: 0; font-size: 1.1875rem; font-weight: 500; line-height: 1.3; letter-spacing: -0.012em; color: var(--oc-text-strong); }
   .message { margin: 0.5rem 0 0; font-size: 0.9375rem; color: var(--oc-text-base); }
   .detail {
@@ -264,7 +280,6 @@ const STYLES = `
   .footnote { margin: 1.5rem 0 0; font-size: 0.8125rem; color: var(--oc-text-weak); }
   .spinner { animation: oc-spin 0.8s linear infinite; transform-origin: center; }
   @keyframes oc-spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 `
 
 // kete_change: OpenCode's WORDMARK removed; the card renders Kete Code's (renderCard)
@@ -272,5 +287,7 @@ const STYLES = `
 const ICON_CHECK = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="m8.5 12.5 2.4 2.4 4.6-5.4" /></svg>`
 
 const ICON_CROSS = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" /><path d="m9 9 6 6m0-6-6 6" /></svg>`
+
+const ICON_DASH = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" /><path d="M8.5 12h7" /></svg>`
 
 const ICON_SPINNER = `<svg class="spinner" viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9" opacity="0.2" /><path d="M21 12a9 9 0 0 0-9-9" /></svg>`

@@ -1,5 +1,5 @@
 import type { ModelInfo } from "@opencode/client"
-import { createMemo, createSignal, onMount, Show } from "solid-js"
+import { createMemo, createSignal, Show } from "solid-js"
 import { useLocal } from "../context/local"
 import { DialogSelect } from "../ui/dialog-select"
 import { useDialog } from "../ui/dialog"
@@ -12,15 +12,32 @@ import { modelPreferenceKey } from "../model-preference"
 import { useLocation } from "../context/location"
 import { useNewDesigns } from "../config"
 import { DialogFreeModels } from "./dialog-model-free"
-import { FavoriteMarker, ModelDetail, isFreeModel, prioritizeFavorites, sortModelOptions } from "./model-options"
+import { FavoriteMarker, isFreeModel, prioritizeFavorites, sortModelOptions } from "./model-options"
 // kete_change start: local models (Local group, badges, unreachable servers)
 import { dialogFields, unreachableOptions } from "../kete/local-models"
 import { useKeteLocalStatus } from "../kete/local-offer"
 // kete_change end
-import { DialogUsage, useUsageLimits } from "./usage"
-import { formatDollars, usageLevel } from "../util/usage-limits"
 
-export function DialogModel(props: { providerID?: string }) {
+const signInDefaults = new Map([["google-ai-plan", { modelID: "gemini-4-hydrogen", variant: "high" }]])
+
+/** After a sign-in: selects the provider's recommended model, or lists the models the integration just connected. */
+export function openAfterSignIn(
+  local: ReturnType<typeof useLocal>,
+  dialog: ReturnType<typeof useDialog>,
+  integrationID?: string,
+) {
+  const preset = integrationID ? signInDefaults.get(integrationID) : undefined
+  const model = integrationID && preset ? { providerID: integrationID, modelID: preset.modelID } : undefined
+  if (!preset || !model || !local.model.available(model)) {
+    dialog.replace(() => <DialogModel integrationID={integrationID} />)
+    return
+  }
+  local.model.set(model, { recent: true })
+  if (local.model.variant.list().includes(preset.variant)) local.model.variant.set(preset.variant)
+  dialog.clear()
+}
+
+export function DialogModel(props: { integrationID?: string }) {
   const local = useLocal()
   const dialog = useDialog()
   const newDesigns = useNewDesigns()
@@ -43,14 +60,14 @@ export function DialogModel(props: { providerID?: string }) {
 
   function connect() {
     dialog.replace(() => (
-      <DialogIntegration onConnected={(providerID) => dialog.replace(() => <DialogModel providerID={providerID} />)} />
+      <DialogIntegration onConnected={(integrationID) => openAfterSignIn(local, dialog, integrationID)} />
     ))
   }
 
   return (
     <Show
-      when={newDesigns() && !connected() && !props.providerID}
-      fallback={<DialogConnectedModels providerID={props.providerID} onSelect={select} onConnect={connect} />}
+      when={newDesigns() && !connected() && !props.integrationID}
+      fallback={<DialogConnectedModels integrationID={props.integrationID} onSelect={select} onConnect={connect} />}
     >
       <DialogFreeModels onSelect={select} onConnect={connect} />
     </Show>
@@ -58,7 +75,8 @@ export function DialogModel(props: { providerID?: string }) {
 }
 
 function DialogConnectedModels(props: {
-  providerID?: string
+  // Lists only the models of this integration's providers, such as OpenCode's workspace and OpenCode Go.
+  integrationID?: string
   onSelect: (providerID: string, modelID: string) => void
   onConnect: () => void
 }) {
@@ -66,19 +84,6 @@ function DialogConnectedModels(props: {
   const newDesigns = useNewDesigns()
   const data = useData()
   const location = useLocation()
-  const dialog = useDialog()
-  const limits = useUsageLimits()
-  // Spend moves with every request, so the picker shows fresh limits.
-  onMount(() => limits.load(true))
-  const usage = (model: ModelInfo) => {
-    const value = limits.usage(model)
-    if (value) {
-      const level = usageLevel(value, model)
-      return { text: `${formatDollars(value.left)} left`, danger: level === "out" || level === "reached" }
-    }
-    if (limits.unlimited(model)) return { text: "No limit" }
-    return undefined
-  }
   const [query, setQuery] = createSignal("")
   // Under new designs, favoriting does not reorder the list until the dialog is reopened.
   const favoritesAtOpen = [...local.model.favorite()]
@@ -93,7 +98,7 @@ function DialogConnectedModels(props: {
   }
   // OpenCode's own free models get their own group at the end of the list instead of joining "OpenCode".
   const freeGroup = (model: ModelInfo) =>
-    newDesigns() && !props.providerID && model.providerID === "opencode" && isFreeModel(model)
+    newDesigns() && !props.integrationID && model.providerID === "opencode" && isFreeModel(model)
 
   const connected = useConnected()
   const providers = createMemo(
@@ -101,14 +106,69 @@ function DialogConnectedModels(props: {
   )
   const models = createMemo(() => data.location.model.list(location.ref) ?? [])
 
-  const showExtra = createMemo(() => connected() && !props.providerID)
+  const showExtra = createMemo(() => connected() && !props.integrationID)
   const keteLocal = useKeteLocalStatus() // kete_change: local servers' status, for the unreachable lines
   // kete_change: a local model's badges ("no tools", context size), else undefined
   const localFooter = (model: ModelInfo) => dialogFields(model, { providerName: "" }).footer
 
+  // Built apart from the query so that typing reuses the same options and the list keeps its rows instead of
+  // rebuilding one per model on every key.
+  const modelOptions = createMemo(() =>
+    sortModelOptions(
+      models()
+        .filter((model) => model.status !== "deprecated")
+        .filter(
+          (model) =>
+            !props.integrationID ||
+            model.providerID === props.integrationID ||
+            providers().get(model.providerID)?.integrationID === props.integrationID,
+        )
+        .map((model) => {
+          const provider = providers().get(model.providerID)
+          const value = { providerID: model.providerID, modelID: model.id }
+          const favorite = isFavorite(value)
+          // kete_change start: local models go in the "Local" group with "no tools" and context badges
+          const fields = dialogFields(model, {
+            category: connected() ? (freeGroup(model) ? "Free" : (provider?.name ?? model.providerID)) : undefined,
+            providerName: provider?.name ?? model.providerID,
+            description: newDesigns() ? undefined : favorite ? "(Favorite)" : undefined,
+          })
+          // kete_change end
+          return {
+            value,
+            providerID: model.providerID,
+            providerName: fields.providerName, // kete_change
+            title: model.name,
+            releaseDate: model.time.released,
+            description: fields.description, // kete_change
+            category: fields.category, // kete_change
+            footer: localFooter(model) ?? trailing(model, favorite), // kete_change
+            // Search results name the provider inline. The trailing slot keeps the favorite marker instead of
+            // falling back to the provider name.
+            searchDescription: newDesigns() ? (provider?.name ?? model.providerID) : undefined,
+            searchFooter: newDesigns() ? (localFooter(model) ?? trailing(model, favorite) ?? "") : undefined, // kete_change
+            free: isFreeModel(model),
+            onSelect() {
+              props.onSelect(model.providerID, model.id)
+            },
+          }
+        }),
+      connected(),
+    ),
+  )
+
   const options = createMemo(() => {
     const needle = query().trim()
-    const showSections = showExtra() && needle.length === 0
+    if (needle)
+      return prioritizeFavorites(
+        sortModelOptions(
+          fuzzysort.go(needle, modelOptions(), { keys: ["title", "category"] }).map((item) => item.obj),
+          false,
+        ),
+        favoritePriority,
+      )
+
+    const showSections = showExtra()
     const favorites = connected() ? (newDesigns() ? favoritesAtOpen : local.model.favorite()) : []
     const recents = local.model.recent()
 
@@ -127,7 +187,6 @@ function DialogConnectedModels(props: {
             description: provider?.name ?? model.providerID,
             category,
             footer: localFooter(model) ?? trailing(model, isFavorite(item)), // kete_change: local models show their badges
-            detail: newDesigns() ? () => <ModelDetail model={model} usage={usage(model)} /> : undefined,
             onSelect: () => {
               props.onSelect(model.providerID, model.id)
             },
@@ -144,90 +203,39 @@ function DialogConnectedModels(props: {
       "Recent",
     )
 
-    const modelOptions = sortModelOptions(
-      models()
-        .filter((model) => model.status !== "deprecated")
-        .filter((model) => (props.providerID ? model.providerID === props.providerID : true))
-        .map((model) => {
-          const provider = providers().get(model.providerID)
-          const value = { providerID: model.providerID, modelID: model.id }
-          // Users with nothing connected can only favorite models in the free picker (new designs); this picker keeps them unavailable.
-          const favorite = connected() && isFavorite(value)
-          // kete_change start: local models go in the "Local" group with "no tools" and context badges
-          const fields = dialogFields(model, {
-            category: connected() ? (freeGroup(model) ? "Free" : (provider?.name ?? model.providerID)) : undefined,
-            providerName: provider?.name ?? model.providerID,
-            description: newDesigns() ? undefined : favorite ? "(Favorite)" : undefined,
-          })
-          // kete_change end
-          return {
-            value,
-            providerID: model.providerID,
-            providerName: fields.providerName, // kete_change
-            title: model.name,
-            releaseDate: model.time.released,
-            description: fields.description, // kete_change
-            category: fields.category, // kete_change
-            footer: localFooter(model) ?? trailing(model, favorite), // kete_change
-            free: isFreeModel(model),
-            detail: newDesigns() ? () => <ModelDetail model={model} usage={usage(model)} /> : undefined,
-            onSelect() {
-              props.onSelect(model.providerID, model.id)
-            },
-          }
-        })
-        .filter((option) => {
-          if (!showSections) return true
-          if (
-            favorites.some(
-              (item) => item.providerID === option.value.providerID && item.modelID === option.value.modelID,
-            )
-          )
-            return false
-          if (
-            recents.some((item) => item.providerID === option.value.providerID && item.modelID === option.value.modelID)
-          )
-            return false
-          return true
-        }),
-      connected(),
-    )
-
-    if (needle) {
-      const results = prioritizeFavorites(
-        sortModelOptions(
-          fuzzysort.go(needle, modelOptions, { keys: ["title", "category"] }).map((item) => item.obj),
-          false,
-        ),
-        favoritePriority,
+    const listed = modelOptions().filter((option) => {
+      if (!showSections) return true
+      if (
+        favorites.some((item) => item.providerID === option.value.providerID && item.modelID === option.value.modelID)
       )
-      // Search results name the provider inline. Without a category, the trailing slot keeps the favorite marker
-      // instead of falling back to the provider name.
-      if (!newDesigns()) return results
-      return results.map((option) => ({ ...option, description: option.providerName, category: undefined }))
-    }
+        return false
+      if (recents.some((item) => item.providerID === option.value.providerID && item.modelID === option.value.modelID))
+        return false
+      return true
+    })
+
+    if (!connected()) return prioritizeFavorites(listed, favoritePriority)
 
     // kete_change start: a line for each local server that can't be reached (URL and how to start it)
     const unreachable = unreachableOptions(keteLocal.status(), keteLocal.showHint).filter(
-      (option) => !props.providerID || option.value.providerID === props.providerID,
+      (option) => !props.integrationID || option.value.providerID === props.integrationID,
     )
     // kete_change end
     return [
       ...favoriteOptions,
       ...recentOptions,
-      ...modelOptions.filter((option) => option.category !== "Free"),
-      ...modelOptions.filter((option) => option.category === "Free"),
+      ...listed.filter((option) => option.category !== "Free"),
+      ...listed.filter((option) => option.category === "Free"),
       ...unreachable, // kete_change
     ]
   })
 
-  const provider = createMemo(() => (props.providerID ? providers().get(props.providerID) : undefined))
-
-  const title = createMemo(() => {
-    const value = provider()
-    if (!value) return "Select model"
-    return value.name
-  })
+  const title = createMemo(
+    () =>
+      (props.integrationID &&
+        data.location.integration.list(location.ref)?.find((item) => item.id === props.integrationID)?.name) ||
+      "Select model",
+  )
 
   return (
     <DialogSelect<ReturnType<typeof options>[number]["value"]>
@@ -248,16 +256,8 @@ function DialogConnectedModels(props: {
           onTrigger: props.onConnect,
         },
         {
-          command: "model.dialog.usage",
-          title: newDesigns() ? "usage" : "Usage",
-          selection: "none",
-          hidden: !limits.info(),
-          onTrigger: () => dialog.replace(() => <DialogUsage />),
-        },
-        {
           command: "model.dialog.favorite",
           title: newDesigns() ? (option) => (isFavorite(option?.value) ? "unfavorite" : "favorite") : "Favorite",
-          hidden: !connected(),
           onTrigger: (option) => {
             local.model.toggleFavorite(option.value as { providerID: string; modelID: string })
           },

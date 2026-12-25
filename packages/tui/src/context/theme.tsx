@@ -10,7 +10,6 @@ import {
 } from "@opencode/theme/tui"
 import {
   allThemes,
-  getOpenCode2Theme,
   hasTheme,
   parseTheme,
   setCustomThemes,
@@ -21,7 +20,16 @@ import {
 import { generateSystem, terminalMode } from "../theme/system"
 import { discoverThemes } from "../theme/discovery"
 import { createComponentTheme, type ComponentTheme } from "../theme/component"
-import { createEffect, createMemo, createSignal, onCleanup, onMount, type Accessor, type ParentProps } from "solid-js"
+import {
+  createEffect,
+  createMemo,
+  createSignal,
+  on,
+  onCleanup,
+  onMount,
+  type Accessor,
+  type ParentProps,
+} from "solid-js"
 import { createStore, produce } from "solid-js/store"
 import { createSimpleContext } from "./helper"
 import { useConfig, useNewDesigns } from "../config"
@@ -142,15 +150,18 @@ const themeContext = createSimpleContext({
       }),
     )
 
-    createEffect(() => {
-      // kete_change start: "opencode" is an alias of "kete"
-      const configured = config.theme?.name
-      if (!configured) return
-      const theme = KeteTheme.canonicalTheme(configured, themeSources())
-      // kete_change end
-      setStore("active", theme)
-      if (theme === "system") refreshPalette()
-    })
+    createEffect(
+      on(
+        () => config.theme?.name,
+        (name) => {
+          const theme = name ? KeteTheme.canonicalTheme(name, themeSources()) : KeteTheme.defaultTheme // kete_change: "opencode" is an alias of "kete"
+          if (store.active === theme) return
+          setStore("active", theme)
+          if (theme === "system") refreshPalette()
+        },
+        { defer: true },
+      ),
+    )
 
     createEffect(() => {
       const mode = config.theme?.mode
@@ -184,7 +195,7 @@ const themeContext = createSimpleContext({
       if (palette) setSystemTheme(generateSystem(palette, store.mode))
     }
     if (palette) {
-      const mode = store.lock ?? terminalMode(palette) ?? store.mode
+      const mode = store.lock ?? renderer.themeMode ?? terminalMode(palette) ?? store.mode
       if (store.mode !== mode) setStore("mode", mode)
       applyPalette()
     } else setSystemTheme(undefined)
@@ -193,6 +204,18 @@ const themeContext = createSimpleContext({
     let probing = false
     let queued = false
     let disposed = false
+    // OpenTUI emits palette for each query result and again for a reply that arrives after its query ended.
+    const handlePalette = (colors: TerminalColors) => {
+      if (disposed || !usablePalette(colors)) return
+      palette = colors
+      const mode = store.lock ?? terminalMode(colors) ?? store.mode
+      if (store.mode !== mode) setStore("mode", mode)
+      applyPalette()
+      void cache?.[1]((draft) => {
+        draft.colors = colors
+      }).catch(() => {})
+    }
+    renderer.on(CliRenderEvents.PALETTE, handlePalette)
     function refreshPalette() {
       if (store.active !== "system") return
       queued = true
@@ -205,16 +228,7 @@ const themeContext = createSimpleContext({
       renderer.clearPaletteCache()
       void renderer
         .getPalette({ size: 16 })
-        .then((colors) => {
-          if (disposed || !usablePalette(colors)) return
-          palette = colors
-          const mode = store.lock ?? terminalMode(colors) ?? store.mode
-          if (store.mode !== mode) setStore("mode", mode)
-          applyPalette()
-          void cache?.[1]((draft) => {
-            draft.colors = colors
-          }).catch(() => {})
-        })
+        .then(handlePalette)
         .catch(() => {})
         .finally(() => {
           probing = false
@@ -286,23 +300,24 @@ const themeContext = createSimpleContext({
     onCleanup(() => {
       disposed = true
       renderer.off(CliRenderEvents.THEME_MODE, handleMode)
+      renderer.off(CliRenderEvents.PALETTE, handlePalette)
       renderer.removeInputHandler(handleThemeNotification)
       unsubscribeRefresh?.()
       for (const timeout of themeRefreshTimeouts) clearTimeout(timeout)
       themeRefreshTimeouts.length = 0
     })
 
-    const available = createMemo(
-      (): Record<string, ThemeDocumentSource> =>
-        newDesigns() ? { opencode2: getOpenCode2Theme(), ...themeSources() } : themeSources(),
-    )
-    const has = (name: string) => Boolean(name) && available()[name] !== undefined
+    const available = themeSources
+    // "opencode2" was the new theme's name before it became "opencode".
+    const alias = (name: string) => (name === "opencode2" && !available().opencode2 ? "opencode" : name)
+    const has = (name: string) => Boolean(name) && available()[alias(name)] !== undefined
 
     const initStarted = performance.now()
     const selected = createMemo(() => {
       const sources = available()
       // kete_change start: the default theme is "kete"
-      const name = sources[store.active] ? store.active : KeteTheme.defaultTheme
+      const active = alias(store.active)
+      const name = sources[active] ? active : KeteTheme.defaultTheme
       try {
         return loadTheme(sources[name], name, store.mode, newDesigns())
       } catch (error) {
@@ -321,6 +336,7 @@ const themeContext = createSimpleContext({
     const current = createComponentTheme(tokens)
 
     createEffect(() => renderer.setBackgroundColor(tokens().background.base))
+    createEffect(() => renderer.setSelectionColors(tokens().background.selection, tokens().text.selection))
 
     const currentSyntax = createSyntaxStyleMemo(() => generateSyntax(tokens(), renderer.nativeScene))
     const service: Themes = {
@@ -328,7 +344,7 @@ const themeContext = createSimpleContext({
       currentTokens: tokens,
       currentSyntax,
       get selected() {
-        return store.active
+        return alias(store.active)
       },
       all: available,
       has,
@@ -343,11 +359,9 @@ const themeContext = createSimpleContext({
         pin(requested, persist)
         return true
       },
-      // kete_change start: "opencode" is an alias of "kete"
       set(requested: string) {
-        const theme = KeteTheme.canonicalTheme(requested, available())
-        // kete_change end
-        if (!has(theme)) return false
+        if (!has(requested)) return false
+        const theme = KeteTheme.canonicalTheme(alias(requested), available()) // kete_change: "opencode" is an alias of "kete"
         setStore("active", theme)
         if (theme === "system") refreshPalette()
         void configState

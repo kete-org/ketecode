@@ -167,15 +167,16 @@ export function networkFor(
   return settingsNetwork === "none" ? "refuse-config" : "ask"
 }
 
-/** One per shell tool activation (a runtime location). */
+// One private temp directory per session (kept while the runtime runs, so files in TMPDIR survive
+// between a session's commands): TMPDIR/TMP/TEMP inside the sandbox, the only temp place where Unix
+// sockets can be used without network.
+const privateTmps = new Map<string, Promise<string>>()
+
+/** One per runtime location (kete/shell-guard.ts). */
 export function make(deps: Deps) {
   const placeholders = KeteSandboxResolve.shared
   const env = deps.env ?? process.env
 
-  // One private temp directory per session (kept while the runtime runs, so files in TMPDIR survive
-  // between a session's commands): TMPDIR/TMP/TEMP inside the sandbox, the only temp place where Unix
-  // sockets can be used without network.
-  const privateTmps = new Map<string, Promise<string>>()
   const privateTmp = (sessionID: string) => {
     let existing = privateTmps.get(sessionID)
     if (!existing) {

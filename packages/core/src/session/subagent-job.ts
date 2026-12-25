@@ -1,11 +1,10 @@
 export * as SubagentJob from "./subagent-job.js"
 
-import { Context, Effect, Layer, Scope } from "effect"
+import { Context, Effect, Layer } from "effect"
 import { Node } from "@opencode/util/effect/app-node"
 import type { LayerNode } from "@opencode/util/effect/layer-node"
 import { Job } from "../job.js"
-import { Session } from "../session.js"
-import { SubagentCompletion } from "./subagent-completion.js"
+import { SessionExecution } from "./execution.js"
 
 type Recovery = Extract<Job.Recovery, { kind: "subagent" }>
 
@@ -15,74 +14,59 @@ export type Bound = <E>(childID: Recovery["childSessionID"], run: Effect.Effect<
 // kete_change end
 
 export interface Interface {
-  start: (recovery: Recovery, bound?: Bound) => Effect.Effect<Job.Info> // kete_change
-  background: (recovery: Recovery) => Effect.Effect<void>
-  notify: (recovery: Recovery, startedAt: number) => Effect.Effect<void>
+  readonly start: (recovery: Recovery, bound?: Bound) => Effect.Effect<Job.Info> // kete_change
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/SubagentJob") {}
 
-const make: Effect.Effect<Interface, never, Session.Service | Job.Service | Scope.Scope> = Effect.gen(function* () {
-  const sessions = yield* Session.Service
-  const jobs = yield* Job.Service
-  const scope = yield* Scope.Scope
-  // Jobs and their completion observers outlive the plugin that launched them.
-  // Fork with the global context too, rather than retaining the caller's location.
-  const context = yield* Effect.context<never>()
-  // One observer per job generation, including continuations of the same child.
-  const notifications = new Set<string>()
-
-  const notify = Effect.fn("SubagentJob.notify")(function* (recovery: Recovery, startedAt: number) {
-    const key = `${recovery.childSessionID}:${startedAt}`
-    if (notifications.has(key)) return
-    notifications.add(key)
-    yield* Effect.gen(function* () {
-      const info = (yield* jobs.wait({ id: recovery.childSessionID })).info
-      // kete_change start: a cancelled subagent's notice doesn't restart its parent; the user stopped it
-      if (info)
-        yield* SubagentCompletion.deliver(sessions, jobs, {
-          ...info,
-          recovery,
-          ...(info.status === "cancelled" ? { resume: false } : {}),
-        })
-      // kete_change end
-    }).pipe(
-      Effect.ensuring(Effect.sync(() => notifications.delete(key))),
-      Effect.forkIn(scope, { startImmediately: true }),
-      Effect.setContext(context),
-    )
+export function start(
+  jobs: Job.Interface,
+  execution: SessionExecution.Interface,
+  recovery: Recovery,
+  options?: {
+    readonly notificationID?: Job.Background["notificationID"]
+    /** Restart recovery continues the child's interrupted turn. */
+    readonly continued?: boolean
+    readonly bound?: Bound // kete_change
+  },
+) {
+  const id = recovery.childSessionID
+  return jobs.start({
+    id,
+    type: "subagent",
+    title: recovery.description,
+    metadata: options?.notificationID === undefined ? {} : undefined,
+    recovery,
+    notificationID: options?.notificationID,
+    background: true,
+    run: execution.resume(id, { continued: options?.continued }).pipe(
+      // Only an explicit caller cancel releases the child's claim. A server shutdown
+      // interrupts this job but must leave the child resumable on the next start.
+      Effect.onInterrupt(() =>
+        jobs.isCancelled(id).pipe(Effect.flatMap((cancelled) => (cancelled ? execution.interrupt(id) : Effect.void))),
+      ),
+      Effect.as(""),
+      (run) => (options?.bound ? options.bound(id, run) : run), // kete_change: KeteSubagents timeout
+    ),
   })
+}
+
+const make = Effect.gen(function* () {
+  const execution = yield* SessionExecution.Service
+  const jobs = yield* Job.Service
+  // Jobs outlive the plugin that launched them. Fork with the global context too, rather
+  // than retaining the caller's location.
+  const context = yield* Effect.context<never>()
 
   return Service.of({
-    start: (recovery: Recovery, bound?: Bound) => // kete_change
-      jobs
-        .start({
-          id: recovery.childSessionID,
-          type: "subagent",
-          title: recovery.description,
-          metadata: {},
-          recovery,
-          run: Effect.gen(function* () {
-            yield* sessions.resume(recovery.childSessionID)
-            const messages = yield* sessions.messages({ sessionID: recovery.childSessionID, order: "desc", limit: 20 })
-            const assistant = messages.find(
-              (message) =>
-                message.type === "assistant" && message.time.completed !== undefined && message.error === undefined,
-            )
-            return SubagentCompletion.text(assistant)
-          }).pipe((run) => (bound ? bound(recovery.childSessionID, run) : run)), // kete_change: KeteSubagents timeout
-        })
-        .pipe(Effect.setContext(context)),
-    background: Effect.fn("SubagentJob.background")(function* (recovery: Recovery) {
-      const info = yield* jobs.background(recovery.childSessionID)
-      if (info) yield* notify(recovery, info.started_at)
-    }),
-    notify,
+    start: (recovery, bound) => start(jobs, execution, recovery, { bound }).pipe(Effect.setContext(context)), // kete_change: bound
   })
 })
 
+export const layer = Layer.effect(Service, make)
+
 export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.global> = Node.makeGlobalNode({
   service: Service,
-  layer: Layer.effect(Service, make),
-  deps: [Session.node, Job.node],
+  layer,
+  deps: [SessionExecution.node, Job.node],
 })
