@@ -719,6 +719,24 @@ describe("Schedule", () => {
     }),
   )
 
+  // kete_change start: a schedule whose time ran out while nothing was running
+  it.effect("ends without firing when the tick lands long after ends_at", () =>
+    Effect.gen(function* () {
+      const schedules = yield* setup()
+      const schedule = yield* schedules.create({
+        sessionID,
+        when: { type: "every", every: "10 minutes" },
+        ends: { after: "20 minutes" },
+        action: { type: "prompt", prompt: "poll" },
+      })
+      yield* TestClock.adjust("7 days")
+      yield* schedules.tick
+      expect(yield* pending).toEqual([])
+      expect(yield* schedules.get(schedule.id)).toMatchObject({ status: "done", runCount: 0, lastOutcome: "expired" })
+    }),
+  )
+  // kete_change end
+
   // On 2026-11-01 New York falls back at 06:00Z, so 1:00-1:59 runs twice: 05:00Z EDT, then 06:00Z EST.
   const cron = (schedules: Schedule.Interface, expression: string) =>
     schedules.create({
