@@ -96,6 +96,19 @@ class SignInAction : DumbAwareAction() {
     override fun actionPerformed(event: AnActionEvent) = KeteAccount.signIn(event.project)
 }
 
+class OpenBillingAction : DumbAwareAction() {
+    override fun getActionUpdateThread() = ActionUpdateThread.BGT
+
+    override fun update(event: AnActionEvent) {
+        val runtime = KeteRuntime.get()
+        event.presentation.isEnabledAndVisible = runtime.signedIn && runtime.billing?.url != null
+    }
+
+    override fun actionPerformed(event: AnActionEvent) {
+        KeteRuntime.get().billing?.url?.let { BrowserUtil.browse(it) }
+    }
+}
+
 class SignOutAction : DumbAwareAction() {
     override fun getActionUpdateThread() = ActionUpdateThread.BGT
 

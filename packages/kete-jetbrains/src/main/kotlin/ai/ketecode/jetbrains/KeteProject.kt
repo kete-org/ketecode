@@ -1,5 +1,6 @@
 package ai.ketecode.jetbrains
 
+import ai.ketecode.jetbrains.core.Billing
 import ai.ketecode.jetbrains.core.Bridge
 import ai.ketecode.jetbrains.core.Change
 import ai.ketecode.jetbrains.core.ContextFilter
@@ -16,6 +17,7 @@ import com.intellij.diff.DiffDialogHints
 import com.intellij.diff.DiffManager
 import com.intellij.diff.chains.SimpleDiffRequestChain
 import com.intellij.diff.requests.SimpleDiffRequest
+import com.intellij.ide.BrowserUtil
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
@@ -446,6 +448,13 @@ class KeteProject(private val project: Project) : Disposable {
         val window = ToolWindowManager.getInstance(project).getToolWindow(TOOL_WINDOW_ID) ?: return
         window.setIcon(if (waiting > 0) ExecutionUtil.getLiveIndicator(KeteIcons.ToolWindow) else KeteIcons.ToolWindow)
         window.stripeTitle = if (waiting > 0) "$DISPLAY_NAME ($waiting)" else DISPLAY_NAME
+    }
+
+    fun billingNotice(notice: Billing.Notice) {
+        if (notice.inChat && chatVisible()) return
+        if (!KeteSettingsService.get().state.notifications) return
+        val open = notice.url?.let { url -> arrayOf("Open Billing" to { BrowserUtil.browse(url) }) } ?: emptyArray()
+        notify(project, notice.message, NotificationType.WARNING, *open)
     }
 
     fun attentionChanged(change: Change) {

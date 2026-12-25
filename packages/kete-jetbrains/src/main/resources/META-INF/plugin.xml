@@ -58,6 +58,8 @@
                     description="Sign in to your Kete account (kete login)"/>
             <action id="Kete.SignOut" class="ai.ketecode.jetbrains.SignOutAction" text="Sign Out"
                     description="Sign out of your Kete account (kete logout)"/>
+            <action id="Kete.OpenBilling" class="ai.ketecode.jetbrains.OpenBillingAction" text="Open Billing"
+                    description="Open your organization's billing page in the browser"/>
             <action id="Kete.RestartServer" class="ai.ketecode.jetbrains.RestartServerAction" text="Restart Server"
                     description="Restart the Kete Code runtime"/>
         </group>
@@ -70,6 +72,7 @@
             <separator/>
             <reference ref="Kete.SignIn"/>
             <reference ref="Kete.SignOut"/>
+            <reference ref="Kete.OpenBilling"/>
             <reference ref="Kete.OpenInTerminal"/>
             <reference ref="Kete.RestartServer"/>
         </group>

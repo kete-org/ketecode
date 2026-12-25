@@ -5,6 +5,7 @@ import ai.ketecode.jetbrains.core.AccountState
 import ai.ketecode.jetbrains.core.Accounts
 import ai.ketecode.jetbrains.core.Attention
 import ai.ketecode.jetbrains.core.Backoff
+import ai.ketecode.jetbrains.core.Billing
 import ai.ketecode.jetbrains.core.Binary
 import ai.ketecode.jetbrains.core.Change
 import ai.ketecode.jetbrains.core.Event
@@ -14,6 +15,7 @@ import ai.ketecode.jetbrains.core.KeteConfig
 import ai.ketecode.jetbrains.core.Pairing
 import ai.ketecode.jetbrains.core.RuntimeStatus
 import ai.ketecode.jetbrains.core.StartLine
+import ai.ketecode.jetbrains.core.asObject
 import com.intellij.openapi.application.PathManager
 import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
@@ -70,6 +72,9 @@ class KeteRuntime : Disposable {
     @Volatile var account: AccountState = AccountState.Checking
         private set
     @Volatile var attention: Attention = Events.EMPTY
+        private set
+    /** The plan and credit balance the runtime last reported; null when there is none to show. */
+    @Volatile var billing: Billing.Status? = null
         private set
     /** The mode the running server gives sessions without their own (the setting when it started). */
     @Volatile var serverMode: String = "default"
@@ -430,6 +435,21 @@ class KeteRuntime : Disposable {
         } catch (error: Exception) {
             log.warn("reloading the server configuration failed: ${error.message}")
         }
+        refreshBilling()
+    }
+
+    /** Re-reads the balance. A runtime without the RPC, or a platform without plans, shows none. Never on the EDT. */
+    fun refreshBilling() {
+        val connection = running() ?: return
+        val directory = openProjects().firstNotNullOfOrNull { it.basePath } ?: return
+        billing = try {
+            val response = request(connection, "POST", "${Billing.STATUS_PATH}?directory=${encode(directory)}", mapOf("input" to emptyMap<String, Any?>()))
+            if (response.statusCode() in 200..299) Billing.status(Json.parseOrNull(response.body()).asObject()?.get("output")) else null
+        } catch (error: Exception) {
+            log.debug("billing status: ${error.message}")
+            null
+        }
+        changed()
     }
 
     // -------------------------------------------------------------------------------------------
@@ -453,6 +473,15 @@ class KeteRuntime : Disposable {
     }
 
     private fun onEvent(event: Event) {
+        if (event.type == Billing.CHANGED) {
+            billing = Billing.status(event.data)
+            changed()
+            return
+        }
+        Billing.notice(event)?.let { notice ->
+            ApplicationManager.getApplication().invokeLater { target(notice.sessionID)?.billingNotice(notice) }
+            return
+        }
         val before = attention
         val next = Events.reduce(before, event)
         attention = next.state
@@ -462,17 +491,21 @@ class KeteRuntime : Disposable {
         ApplicationManager.getApplication().invokeLater { routeChange(change) }
     }
 
-    /** Tells one project about a change: the one whose chat shows the session, else the focused one. */
     private fun routeChange(change: Change) {
-        val projects = ProjectManager.getInstance().openProjects.filter { !it.isDisposed }
         val session = when (change) {
             is Change.Asked -> change.sessionID
             is Change.Finished -> change.sessionID
         }
+        target(session)?.attentionChanged(change)
+    }
+
+    /** The one project to tell about a session: the one whose chat shows it, else the focused one. */
+    private fun target(session: String): KeteProject? {
+        val projects = openProjects()
         val target = projects.firstOrNull { it.service<KeteProject>().showsSession(session) }
             ?: projects.firstOrNull { com.intellij.openapi.wm.WindowManager.getInstance().getFrame(it)?.isActive == true }
             ?: projects.firstOrNull()
-        target?.service<KeteProject>()?.attentionChanged(change)
+        return target?.service<KeteProject>()
     }
 
     /** Requests asked while disconnected: read every open project's list again. */
@@ -489,6 +522,7 @@ class KeteRuntime : Disposable {
         }
         attention = attention.copy(pending = pending)
         changed()
+        refreshBilling()
     }
 
     /** Follows `GET /api/event`, reconnecting with growing delays (1 s doubling to 30 s) until stopped. */
