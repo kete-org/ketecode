@@ -9,6 +9,7 @@ import path from "node:path"
 import { parse } from "jsonc-parser"
 import { Brand } from "@opencode/util/kete/brand"
 import { KeteAccount } from "@opencode/util/kete/account"
+import { KeteBilling } from "@opencode/util/kete/billing"
 import { KeteRuntimeRegistration } from "@opencode/util/kete/runtime-registration"
 import { KeteSyncApprovals } from "@opencode/util/kete/sync/approvals"
 import { KeteSyncCache } from "@opencode/util/kete/sync/cache"
@@ -98,6 +99,12 @@ export async function login(
   if (synced.kind === "updated" && synced.cached.response.agents.length > 0)
     io.print(`Synced ${count(synced.cached.response.agents.length)} managed by ${synced.cached.response.organization.name}.`)
   if (synced.kind === "failed") io.warn(`Could not sync your organization's agents yet: ${synced.error.message}`)
+  // The plan and entitlements too (docs/platform/billing-v1.md); a platform without them answers 404.
+  const billing = await KeteBilling.refresh({ ...io.account, fetch: io.fetch }).catch((error: unknown) => ({
+    kind: "failed" as const,
+    error: { message: message(error) },
+  }))
+  if (billing.kind === "failed") io.warn(`Could not read your plan yet: ${billing.error.message}`)
   await announceReload(io)
 }
 
