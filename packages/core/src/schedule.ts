@@ -469,6 +469,13 @@ const layer = Layer.effect(
         })
         return
       }
+      // kete_change start: a schedule that ended while nothing was running doesn't fire once more (an `until` check
+      // still reports that it timed out)
+      if (row.ends_at !== null && now > row.ends_at + LATE_AFTER && row.check?.mode !== "until") {
+        yield* update(row, { last_outcome: "expired", status: "done", next_due_at: null, retry_at: null, time_updated: now })
+        return
+      }
+      // kete_change end
       yield* fire(row, session, due, now)
     })
 

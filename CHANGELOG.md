@@ -6,6 +6,8 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **Repeat a task:** `/loop 10m check the build` runs a task now and again every 10 minutes for a day, and
+  `/loop stop` ends it. It needs `"experimental": { "schedules": true }` in your config. See `docs/loop.md`.
 - **Raise or lower reasoning effort:** Alt+. and Alt+, step the model variant up and down and stop at
   the ends (Ctrl+T still cycles). See `docs/terminal-keys.md`.
 - **`/keymap debug`** shows, for each key you press, the key Kete read, the raw bytes and the command

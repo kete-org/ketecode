@@ -2006,3 +2006,17 @@ one textarea edit, and adds `/vim`. No upstream vim mode existed (checked 2026-1
 
 **Sync checklist:** if upstream adds a vim mode or its own modal editing, compare and drop ours; if the prompt's
 textarea stops using display-column offsets, `columnOf`/`indexOf` in `vim-prompt.tsx` must follow.
+
+## `/loop` (feature/loop-command)
+
+`core/src/kete/loop.ts` adds `/loop [interval] <task>` and `/loop stop` on upstream's schedule engine
+(`core/src/schedule.ts`).
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `core/src/plugin/internal.ts` | Import; `KeteLoop.Plugin` in the list | internal plugin list |
+| `core/src/schedule.ts` | `step` marks a schedule done, without firing, more than a minute after `ends_at` (not for `until` checks) | a loop started before the computer was shut down ran once more, days later, with the session's permissions |
+| `core/test/schedule.test.ts` | One test for it | next to the engine's other `ends` tests |
+
+**Sync checklist:** if upstream adds its own `/loop`, compare and drop ours; if `experimental.schedules` becomes the
+default, drop the hint about the flag.
