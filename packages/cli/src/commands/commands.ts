@@ -453,8 +453,8 @@ const Root = Spec.make(typeof OPENCODE_CLI_NAME === "string" ? OPENCODE_CLI_NAME
           Flag.optional,
         ),
         agent: Flag.String("agent").pipe(Flag.withDescription("Agent to use"), Flag.optional),
-        format: Flag.Literals("format", ["default", "json"]).pipe(
-          Flag.withDescription("Output format"),
+        format: Flag.Literals("format", ["default", "json", "stream-json"]).pipe( // kete_change: stream-json
+          Flag.withDescription("Output format: json prints one line per step, stream-json adds text as it is written and a final result line"), // kete_change
           Flag.withDefault("default"),
         ),
         file: Flag.String("file").pipe(

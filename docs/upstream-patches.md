@@ -2006,3 +2006,17 @@ one textarea edit, and adds `/vim`. No upstream vim mode existed (checked 2026-1
 
 **Sync checklist:** if upstream adds a vim mode or its own modal editing, compare and drop ours; if the prompt's
 textarea stops using display-column offsets, `columnOf`/`indexOf` in `vim-prompt.tsx` must follow.
+
+## Stream-JSON run output (feature/run-stream-json)
+
+`kete run --format stream-json` (`docs/run-output.md`): the `json` lines plus text deltas and a final `result`.
+The totals and the `result` line are Kete-owned (`cli/src/kete/run-stream.ts`); `--format json` is unchanged.
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `cli/src/commands/commands.ts` | `stream-json` in `run`'s `format` choices and its description | flags are literals |
+| `cli/src/commands/handlers/run.ts` | Import; maps `stream-json` to `json` plus a stream; `finish()` at the end and when no server is found, `interrupt()` on Ctrl+C | the handler owns the exit |
+| `cli/src/run/run.ts` | `stream` in the input, passed on; `reportRunError` records its error | errors before the run loop print there |
+| `cli/src/run/noninteractive.ts` | `stream` in the input; `emit` records each line; text and reasoning deltas are printed | the loop drops deltas and its output is inline |
+
+**Sync checklist:** if upstream adds its own streaming format or result line, compare and drop ours.
