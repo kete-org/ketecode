@@ -2,6 +2,7 @@
 // catalog lookups per step (#58601), Azure model edits per model rebuild (#58600) and git spawns (#58602).
 // These are exact counts, not timings. Changing one is fine when the change is intended; update the expected
 // number here and say why in the PR.
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { describe, expect } from "bun:test"
 import path from "path"
 import whichPkg from "which"
@@ -166,7 +167,7 @@ describe("boot work", () => {
       const tmp = yield* tmpdirScoped()
       yield* Effect.promise(() => initRepo(tmp.path))
       yield* Effect.promise(() =>
-        Bun.write(path.join(tmp.path, "opencode.json"), JSON.stringify({ providers: { azure: {} } })),
+        Bun.write(path.join(tmp.path, Brand.configFiles[0]), JSON.stringify({ providers: { azure: {} } })), // kete_change
       )
       const executable = gitExecutable()
       counters.gitSpawns = []

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { coveredServer } from "./incompatible-gate-state"
 
-const health = { a: { incompatible: true }, b: { incompatible: false } }
+const health = { a: { type: "incompatible" }, b: { type: "healthy" } }
 const base = { route: { type: "home" }, selected: "a", visible: ["a", "b"], health }
 
 describe("coveredServer", () => {

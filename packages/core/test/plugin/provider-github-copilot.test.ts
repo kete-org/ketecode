@@ -1,4 +1,3 @@
-import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { App } from "@opencode/core/app"
 import { Agent } from "@opencode/schema/agent"
 import { Session } from "@opencode/core/session"

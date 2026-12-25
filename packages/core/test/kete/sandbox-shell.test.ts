@@ -4,6 +4,8 @@
 //
 // The permission service is a stub that allows everything, so these test the sandbox, not the
 // permission hooks (sandbox.test.ts covers those).
+import { RipgrepBinary } from "@opencode/core/ripgrep/binary"
+import { Flag } from "@opencode/core/flag"
 import path from "path"
 import fs from "fs/promises"
 import { describe, expect } from "bun:test"
@@ -106,6 +108,10 @@ const shellPluginSupervisor = makeLocationNode({
     Job.node,
     Shell.node,
     ShellSelect.node,
+    Agent.node,
+    Bus.node,
+    Flag.node,
+    RipgrepBinary.node,
     Tool.node,
     Global.node,
     Location.node,
@@ -176,8 +182,8 @@ const inRepository = <A>(
               })
               expect(settled.status).toBe("completed")
               const text = (settled.content ?? []).flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n")
-              const output = (settled as { output?: { exit?: number } }).output
-              return { text, exit: output?.exit }
+              const output = (settled as { output?: { exitCode?: number | null } }).output
+              return { text, exit: output?.exitCode ?? undefined }
             })
           return yield* body(dir, run, session.id)
         }).pipe(Effect.provide(locations.get(location)), Effect.ensuring(locations.invalidate(location)))

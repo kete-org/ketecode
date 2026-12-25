@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { expect } from "bun:test"
 import { randomBytes } from "node:crypto"
 import { mkdir, writeFile } from "node:fs/promises"
@@ -790,7 +791,7 @@ for (const protocol of [2, 4]) {
             : '{"type":"hello-refused","reason":"protocol-mismatch","minProtocol":3,"maxProtocol":3}',
         )
         expect(carrier.sent.byHome).toHaveLength(3)
-        const update = protocol < 3 ? "update opencode-worker on that machine" : "update OpenCode on this server"
+        const update = protocol < 3 ? "update opencode-worker on that machine" : `update ${Brand.displayName} on this server` // kete_change
         expect(JSON.stringify(logs)).toContain(
           `Refused machine version-test: worker speaks protocol ${protocol}, this server needs 3; ${update}`,
         )

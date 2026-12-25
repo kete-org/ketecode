@@ -668,7 +668,7 @@ describe("ConfigNormalize", () => {
       ["removed", ["experimental", "schedules"]],
       ["invalid", ["experimental", "artifacts"]],
     ])
-    expect(normalized({ experimental: { automations: false, schedules: false } }).encoded).toEqual({})
+    expect(normalized({ experimental: { automations: false, schedules: false } }).encoded).toEqual({ automations: false }) // kete_change: the old keys keep working (config/normalize.ts)
   })
 
   test("accepts deprecated codemode_vm and ignores retired codemodeVm without diagnostics", () => {

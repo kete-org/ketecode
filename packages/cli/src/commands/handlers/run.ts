@@ -31,11 +31,8 @@ export default Runtime.handler(Commands.commands.run, (input) =>
     if (!trust.ok) return yield* Effect.fail(new Error(trust.message))
     // kete_change end
     // A one-off run uses the background service when it is already up, but never leaves a new one running.
-    const server = yield* ServerConnection.resolve({
-      server: trust.args.server, // kete_change: the trust check's server choice
-      standalone: trust.args.standalone, // kete_change
-      autostart: false,
-    }).pipe(
+    // kete_change: the trust check's server choice
+    const server = yield* ServerConnection.resolve({ ...trust.args, autostart: false }).pipe( // kete_change
       Effect.tapError((error) => Effect.logError("run could not resolve its server", { cause: error })),
       Effect.catch((error) => Effect.sync(() => reportRunError({ format, stream }, error.message))), // kete_change
     )

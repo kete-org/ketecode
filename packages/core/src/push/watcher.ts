@@ -1,5 +1,6 @@
 export * as PushWatcher from "./watcher.js"
 
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { Context, Effect, Exit, Layer, Option, Schema, Scope, Stream } from "effect"
 import { Form } from "@opencode/schema/form"
 import { Permission } from "@opencode/schema/permission"
@@ -72,7 +73,7 @@ const layer = Layer.effectDiscard(
         ...fields,
         sessionID: session.id,
         directory: session.location.directory,
-        title: session.title || "OpenCode",
+        title: session.title || Brand.displayName, // kete_change
       }
       const borrow = yield* Scope.make()
       const services = yield* locations.contextEffectOption(session.location).pipe(

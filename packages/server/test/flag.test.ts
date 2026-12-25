@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
@@ -16,7 +17,7 @@ const request = (input: { channel: "dev" | "latest"; overrides?: string; project
     yield* Effect.promise(() => fs.mkdir(global))
     yield* Effect.promise(() => fs.mkdir(project))
     if (input.project)
-      yield* Effect.promise(() => Bun.write(path.join(project, "opencode.json"), JSON.stringify(input.project)))
+      yield* Effect.promise(() => Bun.write(path.join(project, Brand.configFiles[0]), JSON.stringify(input.project))) // kete_change
     const handler = yield* ServerFetch.make({
       app: { channel: input.channel, version: "test" },
       database: { path: ":memory:" },

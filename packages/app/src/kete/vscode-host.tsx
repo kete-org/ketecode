@@ -123,9 +123,9 @@ export function KeteVSCodeShell() {
         .find((conn) => "http" in conn && URL.canParse(conn.http.url) && new URL(conn.http.url).origin === window.location.origin)
     const openWorkspace = (force = false) => {
       const conn = connection()
-      if (!workspace.directory || !conn || (!force && (workspace.opened || location.pathname !== "/"))) return
+      const context = conn && global.serverCtx(ServerConnection.key(conn))
+      if (!workspace.directory || !conn || !context || (!force && (workspace.opened || location.pathname !== "/"))) return
       workspace.opened = true
-      const context = global.ensureServerCtx(conn)
       const directory = workspace.directory
       // add() registers the folder's project on the server and marks it this client's last used one.
       workspace.drafting = context.projects

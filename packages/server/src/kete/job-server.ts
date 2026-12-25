@@ -24,7 +24,6 @@ export * as KeteJobServer from "./job-server.js"
 
 import { Effect, Layer } from "effect"
 import { Socket } from "effect/socket"
-import { RequestExecutor } from "@opencode/ai/route"
 import { Config } from "@opencode/core/config"
 import { Environment } from "@opencode/core/environment/index"
 import { FileSystemSearch } from "@opencode/core/filesystem/search"
@@ -72,7 +71,6 @@ const persistentPtyLayer = Layer.succeed(
     list: () => Effect.fail(persistentPtyUnavailable),
     get: () => Effect.fail(persistentPtyUnavailable),
     create: () => Effect.fail(persistentPtyUnavailable),
-    write: () => Effect.fail(persistentPtyUnavailable),
     resize: () => Effect.fail(persistentPtyUnavailable),
     control: () => Effect.fail(persistentPtyUnavailable),
     input: () => Effect.fail(persistentPtyUnavailable),
@@ -83,6 +81,14 @@ const persistentPtyLayer = Layer.succeed(
     shutdown: () => Effect.fail(persistentPtyUnavailable),
     handoff: () => Effect.fail(persistentPtyUnavailable),
     attach: () => Effect.fail(persistentPtyUnavailable),
+    // The process daemon behind these would run commands outside the isolated runner.
+    handoffPrepared: () => false,
+    createPipe: () => Effect.fail(persistentPtyUnavailable),
+    waitPipe: () => Effect.fail(persistentPtyUnavailable),
+    signalPipe: () => Effect.fail(persistentPtyUnavailable),
+    setPipeMetadata: () => Effect.fail(persistentPtyUnavailable),
+    terminatePipe: () => Effect.fail(persistentPtyUnavailable),
+    listPipes: () => Effect.fail(persistentPtyUnavailable),
   }),
 )
 
@@ -148,8 +154,8 @@ export function replacements(
     Pty.node.replace(ptyLayer),
     PersistentPty.node.replace(persistentPtyLayer),
     Formatter.node.replace(formatterLayer),
-    LayerNodePlatform.requestExecutor.replace(
-      makeGlobalNode({ service: RequestExecutor.Service, layer: KeteJobRequest.layer(limits), deps: [httpClient] }),
+    LayerNodePlatform.aiHttpClient.replace(
+      makeGlobalNode({ service: LayerNodePlatform.AIHttpClient, layer: KeteJobRequest.layer(limits), deps: [httpClient] }),
     ),
     LayerNodePlatform.webSocketConstructor.replace(webSocketConstructorLayer),
     // Piece A3: confined in-process access to the working tree.
@@ -162,13 +168,13 @@ export function replacements(
 
 /** Review mode's server half: the repository's AGENTS.md files are never instructions. Project
  * instruction discovery is off (routes.ts's own replacement comes first; the later one wins), and
- * the read tool's nearby-AGENTS.md injection (SessionInstructions.load) does nothing. The agent still
+ * the read tool's nearby-AGENTS.md injection (SessionInstructions.discover) does nothing. The agent still
  * reads such a file as data when it chooses to. */
 export function reviewReplacements(): LayerNode.Replacements {
   return [
     InstructionDiscovery.node.replace(InstructionDiscovery.configured({ project: false })),
     SessionInstructions.node.replace(
-      Layer.succeed(SessionInstructions.Service, SessionInstructions.Service.of({ load: () => Effect.void })),
+      Layer.succeed(SessionInstructions.Service, SessionInstructions.Service.of({ discover: () => Effect.void, load: () => Effect.void })),
     ),
   ]
 }

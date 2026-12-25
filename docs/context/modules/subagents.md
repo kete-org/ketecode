@@ -9,7 +9,7 @@ verified-at: 460d1de894
 - Default subagent timeout: 60 minutes, 0 = no limit (`packages/core/src/kete/subagents.ts:36`, config key `kete.subagents.timeout`). This is the *per-subagent* timeout; an **unattended** run also has a *whole-family* time limit — see below and the `unattended` card.
 - Default concurrency cap: 4 running subagents per parent session (`subagents.ts:36`, `kete.subagents.max_concurrent`).
 - Who enforces the cap: `admit()` (`subagents.ts:137-166`), called only from the `subagent` tool (`packages/core/src/tool/plugin/subagent.ts:179`) — slash-command subtasks never call it.
-- What happens when the user stops a session: its running subagents (foreground and background) are interrupted too, cascading to their own children (`subagents.ts:269-285`, `subagents.ts:347-365`).
+- What happens when the user stops a session: its running subagents (always in the background since v2.5.1) are interrupted too, cascading to their own children (`subagents.ts:269-285`, `subagents.ts:347-365`).
 - What a subagent worktree adds to the child's final answer: a `<worktree>` note appended by `bound()` (`subagents.ts:181-194`), produced by `kete/worktrees.ts` (see the worktrees-parallel card).
 - Which event marks a run starting (for the unattended-run time-limit timer)? `SessionEvent.Execution.Started`, published at `packages/core/src/session/execution.ts:118` — `kete/unattended.ts`'s late plugin subscribes to it, not to anything in this module (see the `unattended` card).
 
@@ -17,7 +17,7 @@ verified-at: 460d1de894
 Kete-owned controls layered on upstream's subagent tool: a per-job timeout, a per-parent concurrency ceiling, a stop cascade when the user interrupts a session, and (via `kete/worktrees.ts`) optional worktree isolation. Also home to `subtaskCheck`, reused so slash-command subtasks get the same nesting-depth and permission checks the subagent tool applies. Background subagents surviving a process restart are re-armed with a timeout by `watchRecovered` since they didn't go through `bound`.
 
 ## Entry points
-- `subagent` tool call (`packages/core/src/tool/plugin/subagent.ts:110-306`) — the only caller of `admit`.
+- `subagent` tool call (`packages/core/src/tool/plugin/subagent.ts:91-289`) — the only caller of `admit`.
 - Slash-command subtasks (`packages/core/src/config/plugin/command.ts:76-118`) — call `subtaskCheck` (`command.ts:41`, `:103`) but skip `admit`/`bound`; they still get depth and permission checks.
 - `workflow` tool (`packages/core/src/kete/workflows.ts:284-316`) — drives the `subagent` tool via a tool-registry snapshot, so it inherits admission, timeout, worktrees and permission checks for free (see the workflows card).
 - Recovered background jobs after a restart: `subagents.ts` `watchRecovered` (`:294-329`), wired into `Plugin.effect` (`:339-346`).

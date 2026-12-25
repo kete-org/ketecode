@@ -104,7 +104,7 @@ it.live("sets and clears the global mcp_apps flag without replacing unrelated JS
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-config-mcp-apps-")))
     const global = path.join(tmp.path, "global")
-    const config = path.join(global, "opencode.jsonc")
+    const config = path.join(global, Brand.configFiles[1]) // kete_change
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
     yield* Effect.promise(() =>
       fs.writeFile(
@@ -143,7 +143,7 @@ it.live("updates and clears the global title agent model without replacing unrel
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-config-title-model-")))
     const global = path.join(tmp.path, "global")
-    const config = path.join(global, "opencode.jsonc")
+    const config = path.join(global, Brand.configFiles[1]) // kete_change
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
     yield* Effect.promise(() =>
       fs.writeFile(
@@ -200,7 +200,7 @@ it.live("preserves sibling title fields and other agents when clearing agents.ti
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-config-title-siblings-")))
     const global = path.join(tmp.path, "global")
-    const config = path.join(global, "opencode.jsonc")
+    const config = path.join(global, Brand.configFiles[1]) // kete_change
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
     yield* Effect.promise(() =>
       fs.writeFile(
@@ -239,7 +239,7 @@ it.live("overrides legacy small_model with an empty native title entry when clea
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-config-title-legacy-")))
     const global = path.join(tmp.path, "global")
-    const config = path.join(global, "opencode.jsonc")
+    const config = path.join(global, Brand.configFiles[1]) // kete_change
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
     yield* Effect.promise(() =>
       fs.writeFile(
@@ -276,7 +276,7 @@ it.live("updates and clears subagent models independently while preserving sibli
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-config-subagent-model-")))
     const global = path.join(tmp.path, "global")
-    const config = path.join(global, "opencode.jsonc")
+    const config = path.join(global, Brand.configFiles[1]) // kete_change
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
     yield* Effect.promise(() =>
       fs.writeFile(
@@ -360,7 +360,7 @@ it.live("preserves V1 agent and mode sibling fields when setting or clearing the
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-config-v1-agent-siblings-")))
     const global = path.join(tmp.path, "global")
-    const config = path.join(global, "opencode.jsonc")
+    const config = path.join(global, Brand.configFiles[1]) // kete_change
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
     yield* Effect.promise(() =>
       fs.writeFile(
@@ -450,7 +450,7 @@ it.live("prunes agents block back to pristine file when a newly set subagent mod
   Effect.gen(function* () {
     const tmp = yield* Effect.acquireDisposable(Effect.promise(() => tmpdir("opencode-config-subagent-prune-")))
     const global = path.join(tmp.path, "global")
-    const config = path.join(global, "opencode.jsonc")
+    const config = path.join(global, Brand.configFiles[1]) // kete_change
     yield* Effect.promise(() => fs.mkdir(global, { recursive: true }))
     yield* Effect.promise(() =>
       fs.writeFile(

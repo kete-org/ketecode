@@ -179,7 +179,9 @@ test("rename after arming delete prefills the session title", async () => {
 
   setup.app.mockInput.pressKey("d", { ctrl: true })
   await setup.app.waitForFrame((frame) => frame.includes("again to confirm"))
-  setup.app.mockInput.pressKey("r", { ctrl: true })
+  // kete_change: rename is <leader>shift+r (ctrl+r searches prompt history)
+  setup.app.mockInput.pressKey("x", { ctrl: true })
+  setup.app.mockInput.pressKey("r", { shift: true }) // kete_change
   const frame = await setup.app.waitForFrame(
     (frame) =>
       frame.includes("Rename session") && setup.app.renderer.currentFocusedRenderable instanceof TextareaRenderable,

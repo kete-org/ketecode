@@ -31,7 +31,7 @@ const addPlugin = Effect.fn(function* (
   jobKey?: () => string | undefined,
 ) {
   const plugin = yield* Plugin.Service
-  const host = yield* PluginHost.make(plugin)
+  const host = yield* PluginHost.make(plugin, "test")
   yield* KeteGateway.make({ interval: "1 hour", balanceInterval: "1 hour", environment, account, jobKey }).effect(host)
 })
 
@@ -292,7 +292,7 @@ describe("KeteGateway", () => {
           yield* seedCatalog()
           yield* config.setEntries([settings({ baseURL: server.url.origin, apiKey: key })])
           yield* addPlugin()
-          yield* ConfigProviderPlugin.Plugin.effect(yield* PluginHost.make(yield* Plugin.Service))
+          yield* ConfigProviderPlugin.Plugin.effect(yield* PluginHost.make(yield* Plugin.Service, "test"))
           const glm = yield* eventually(
             models.get(KeteGateway.providerID, Model.ID.make("glm-5-2-260617")),
             (model) => model?.settings?.baseURL !== undefined,
@@ -881,7 +881,7 @@ describe("KeteGateway", () => {
           const online = settings({ baseURL: `${server.url.origin}/`, apiKey: key }, server.url.origin)
           yield* config.setEntries([online])
           const plugin = yield* Plugin.Service
-          const host = yield* PluginHost.make(plugin)
+          const host = yield* PluginHost.make(plugin, "test")
           yield* KeteGateway.make({ interval: "40 millis", balanceInterval: "40 millis", environment: {} }).effect(host)
           yield* eventually(
             Effect.sync(() => requests.filter((request) => request.path === "/api/v1/me").length),

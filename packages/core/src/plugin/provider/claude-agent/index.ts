@@ -1,4 +1,5 @@
 import { define } from "@opencode/plugin/effect/plugin"
+import { KeteJobMode } from "@opencode/util/kete/job-mode" // kete_change
 import { Effect, Option, Stream } from "effect"
 import { ClaudeAccounts } from "./claude/accounts.js"
 import { ClaudeIO } from "./claude/io.js"
@@ -24,7 +25,7 @@ export const make = (io: ClaudeIO.Interface, registry = ClaudeSessions.registry(
       // Claude Agent runs the local `claude` binary, so skip it where opencode cannot start local processes.
       const environment = yield* Effect.serviceOption(Environment.Service)
       const remote = Option.isSome(environment) && !environment.value.local
-      if (remote) return
+      if (remote || KeteJobMode.enabled()) return // kete_change: a job starts no program outside its isolated runner
 
       const status = yield* ClaudeStatus.make(
         io,

@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import path from "node:path"
 import fs from "node:fs/promises"
 import { describe, expect } from "bun:test"
@@ -411,7 +412,7 @@ describe("MCP reconnect", () => {
         _tag: "Failure",
         failure: {
           message:
-            'MCP tool "echo" on server "fixture" was interrupted when the connection was replaced. It may already have run, and OpenCode did not repeat it. Check before calling it again.',
+            `MCP tool "echo" on server "fixture" was interrupted when the connection was replaced. It may already have run, and ${Brand.displayName} did not repeat it. Check before calling it again.`, // kete_change
         },
       })
       expect(b.isError).toBe(false)

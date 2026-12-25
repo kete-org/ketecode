@@ -4,7 +4,7 @@ import { Brand } from "@opencode/util/kete/brand"
 import path from "path"
 import { DateTime, Effect, Layer } from "effect"
 import { LanguageModel } from "@opencode/ai/effect"
-import { OpenAIChat } from "@opencode/ai/protocols/openai-chat"
+import { ChatCompletions } from "@opencode/ai/apis"
 import { TestLLM } from "@opencode/ai/testing"
 import { Agent } from "@opencode/core/agent"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -32,13 +32,14 @@ const it = testEffect(
       Global.node.replace(tempGlobalLayer),
       offlineModels,
       Watcher.node.replace(Watcher.configured({ enabled: false })),
-      LayerNodePlatform.llmClient.replace(llmLayer),
+      LayerNodePlatform.aiClient.replace(llmLayer),
       SessionRunnerModel.node.replace(
         Layer.succeed(SessionRunnerModel.Service, {
+        select: (session) => Effect.fail(new SessionRunnerModel.ModelNotSelectedError({ sessionID: session.id })),
           resolve: (session) =>
             Effect.succeed(
               SessionRunnerModel.resolved(
-                LanguageModel.make({ id: session.model?.id ?? "parent", provider: "test", route: OpenAIChat.route }),
+                LanguageModel.make({ id: session.model?.id ?? "parent", provider: "test", api: ChatCompletions.with({ baseURL: "https://api.test/v1", metadataKey: "openai" }) }),
                 {
                   capabilities: { tools: true, input: ["text"], output: ["text"] },
                   cost: [],
@@ -148,7 +149,7 @@ describe("/loop", () => {
     Effect.gen(function* () {
       const { loop, list } = yield* start(false)
       expect(yield* refusal(loop("10m x"))).toContain('"automations": true')
-      expect(yield* list).toEqual([])
+      expect(yield* list.pipe(Effect.flip)).toBeInstanceOf(Automation.DisabledError)
     }),
   )
 })

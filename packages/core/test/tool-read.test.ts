@@ -138,6 +138,7 @@ const readLayer = (imageLayer: Layer.Layer<Image.Service>) =>
       Permission.node.replace(permission),
       Config.node.replace(config),
       Image.node.replace(imageLayer),
+      InstructionDiscovery.node.replace(InstructionDiscovery.configured({ claude: true })), // kete_change: off by default in Kete Code
       Location.node.replace(locationLayer),
       Global.node.replace(Global.layerWith({ data: Global.Path.data })),
     ]),
@@ -167,6 +168,7 @@ const readReal = (directory: string, file: string) =>
           Permission.node.replace(permission),
           Config.node.replace(config),
           Image.node.replace(imageLayer),
+          InstructionDiscovery.node.replace(InstructionDiscovery.configured({ claude: true })), // kete_change: off by default in Kete Code
           Location.node.replace(
             Layer.succeed(Location.Service, Location.Service.of(location({ directory: AbsolutePath.make(directory) }))),
           ),

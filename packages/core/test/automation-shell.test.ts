@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { expect } from "bun:test"
 import { Agent } from "@opencode/core/agent"
 import { Automation } from "@opencode/core/automation"
@@ -44,7 +45,7 @@ it.live("approves the fixed command once and records a failed exit without wakin
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     yield* Effect.promise(() =>
-      Bun.write(path.join(directory, "opencode.json"), JSON.stringify({ permission: { shell: "ask" } })),
+      Bun.write(path.join(directory, Brand.configFiles[0]), JSON.stringify({ automations: true, permission: { shell: "ask" } })), // kete_change
     )
     const sessions = yield* Session.Service
     const session = yield* sessions.create({ location: { directory } })
@@ -108,6 +109,7 @@ it.live("approves the fixed command once and records a failed exit without wakin
 it.live("reports a manual shell run as running until its command exits", () =>
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
+    yield* Effect.promise(() => Bun.write(path.join(directory, Brand.configFiles[0]), JSON.stringify({ automations: true }))) // kete_change
     const sessions = yield* Session.Service
     const session = yield* sessions.create({
       location: { directory },
@@ -140,7 +142,7 @@ it.live("reports a manual shell run as running until its command exits", () =>
 it.live("pauses a command whose session becomes confined to a workspace environment", () =>
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
-    yield* Effect.promise(() => Bun.write(path.join(directory, "opencode.json"), JSON.stringify({ automations: true })))
+    yield* Effect.promise(() => Bun.write(path.join(directory, Brand.configFiles[0]), JSON.stringify({ automations: true }))) // kete_change
     const sessions = yield* Session.Service
     const session = yield* sessions.create({
       location: { directory },
@@ -181,7 +183,7 @@ it.live("uses the saved location after the creating session moves and pauses if 
   Effect.gen(function* () {
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     const destination = AbsolutePath.make((yield* tmpdirScoped()).path)
-    yield* Effect.promise(() => Bun.write(path.join(directory, "opencode.json"), JSON.stringify({ automations: true })))
+    yield* Effect.promise(() => Bun.write(path.join(directory, Brand.configFiles[0]), JSON.stringify({ automations: true }))) // kete_change
     const sessions = yield* Session.Service
     const session = yield* sessions.create({
       location: { directory },
@@ -249,8 +251,9 @@ it.live("rejects a shell action that changes to a denied external directory", ()
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     yield* Effect.promise(() =>
       Bun.write(
-        path.join(directory, "opencode.json"),
+        path.join(directory, Brand.configFiles[0]), // kete_change
         JSON.stringify({
+          automations: true, // kete_change
           permission: { shell: "allow", external_directory: "deny" },
         }),
       ),
@@ -293,8 +296,9 @@ it.live("scheduled code uses session capabilities after one-time approval", () =
     const directory = AbsolutePath.make((yield* tmpdirScoped()).path)
     yield* Effect.promise(() =>
       Bun.write(
-        path.join(directory, "opencode.json"),
+        path.join(directory, Brand.configFiles[0]), // kete_change
         JSON.stringify({
+          automations: true, // kete_change
           experimental: { full_codemode: true },
           permission: {
             execute: "allow",

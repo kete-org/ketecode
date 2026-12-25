@@ -264,15 +264,15 @@ describe("Config", () => {
     Effect.acquireDisposable(Effect.promise(() => tmpdir())).pipe(
       Effect.flatMap((tmp) => {
         const global = AbsolutePath.make(path.join(tmp.path, "global"))
-        const project = AbsolutePath.make(path.join(global, ".opencode"))
+        const project = AbsolutePath.make(path.join(global, Brand.projectDirectory)) // kete_change
         return Effect.promise(async () => {
           await fs.mkdir(project, { recursive: true })
-          await fs.mkdir(path.join(tmp.path, ".opencode"), { recursive: true })
-          await fs.writeFile(path.join(global, "opencode.json"), JSON.stringify({ shell: "global" }))
-          await fs.writeFile(path.join(project, "opencode.json"), JSON.stringify({ shell: "project" }))
+          await fs.mkdir(path.join(tmp.path, Brand.projectDirectory), { recursive: true }) // kete_change
+          await fs.writeFile(path.join(global, Brand.configFiles[0]), JSON.stringify({ shell: "global" })) // kete_change
+          await fs.writeFile(path.join(project, Brand.configFiles[0]), JSON.stringify({ shell: "project" })) // kete_change
           // The global dir is also the server's base configuration, so its ancestors stay out.
-          await fs.writeFile(path.join(tmp.path, "opencode.json"), JSON.stringify({ shell: "ancestor" }))
-          await fs.writeFile(path.join(tmp.path, ".opencode", "opencode.json"), JSON.stringify({ shell: "ancestor" }))
+          await fs.writeFile(path.join(tmp.path, Brand.configFiles[0]), JSON.stringify({ shell: "ancestor" })) // kete_change
+          await fs.writeFile(path.join(tmp.path, Brand.projectDirectory, Brand.configFiles[0]), JSON.stringify({ shell: "ancestor" })) // kete_change
         }).pipe(
           Effect.andThen(
             Effect.gen(function* () {
@@ -934,7 +934,7 @@ describe("Config", () => {
         Effect.gen(function* () {
           const global = path.join(tmp.path, "global")
           const project = path.join(tmp.path, "project")
-          const file = path.join(global, "opencode.json")
+          const file = path.join(global, Brand.configFiles[0]) // kete_change
           yield* Effect.promise(async () => {
             await fs.mkdir(path.join(global, "skills", "demo"), { recursive: true })
             await fs.mkdir(project, { recursive: true })
@@ -977,7 +977,7 @@ describe("Config", () => {
       Effect.gen(function* () {
         const real = path.join(tmp.path, "real")
         const link = path.join(tmp.path, "link")
-        const file = path.join(real, process.platform === "linux" ? "opencode.json" : "OpenCode.JSON")
+        const file = path.join(real, process.platform === "linux" ? Brand.configFiles[0] : "Kete.JSON") // kete_change
         yield* Effect.promise(async () => {
           await fs.mkdir(real)
           await fs.symlink(real, link, "junction")
@@ -1306,7 +1306,7 @@ describe("Config", () => {
             const updated = yield* bus
               .subscribe(Event.Updated)
               .pipe(Stream.take(1), Stream.runCollect, Effect.forkScoped({ startImmediately: true }))
-            yield* Effect.promise(() => fs.writeFile(path.join(project, "opencode.json"), JSON.stringify({ shell })))
+            yield* Effect.promise(() => fs.writeFile(path.join(project, Brand.configFiles[0]), JSON.stringify({ shell }))) // kete_change
             yield* trigger
             yield* Fiber.join(updated)
             return remote(yield* config.entries())

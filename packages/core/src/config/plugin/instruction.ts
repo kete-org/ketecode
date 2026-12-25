@@ -16,6 +16,7 @@ import { Location } from "../../location.js"
 import { SessionInstructions } from "../../session/instructions.js"
 import { KeteInstructionFiles } from "../../kete/instruction-files.js" // kete_change
 import { KeteOffline } from "../../kete/offline.js" // kete_change
+import { KeteJobFiles } from "../../kete/job-files.js" // kete_change
 
 const decoder = new TextDecoder()
 
@@ -47,7 +48,10 @@ export const Plugin = define({
       // Non-local locations (remote workspaces, bare workerd) skip the eager project walk and host
       // watchers here; SessionCwdInstructions loads remote workspace instructions lazily per step.
       const project = environment.local && discovery.project && containsDirectory(root, start)
-      const stop = home !== undefined && containsDirectory(home, start) ? home : root
+      // kete_change start: a job's environment reaches only the working tree (kete/job-files.ts), so the walk stops at its root
+      const confined = KeteJobFiles.confined(environment)
+      const stop = !confined && home !== undefined && containsDirectory(home, start) ? home : root
+      // kete_change end
       const names = InstructionDiscovery.filenames(discovery)
       // ~/.claude/CLAUDE.md stands in for the global AGENTS.md when it is missing.
       const globalFiles =
@@ -83,7 +87,11 @@ export const Plugin = define({
 
       // Host-local global and configured files live on this server, never inside a remote workspace sandbox.
       const readHost = (filepath: string) =>
-        environment.local ? SessionInstructions.readFile(environment, filepath) : readHostFile(fs, filepath)
+        // kete_change start: in a job, files outside the working tree (the global AGENTS.md) are read from the host
+        environment.local && !(confined && !containsDirectory(root, path.dirname(filepath)))
+          ? SessionInstructions.readFile(environment, filepath)
+          : readHostFile(fs, filepath)
+      // kete_change end
 
       const globalSource = Effect.fn("ConfigInstructionPlugin.globalSource")(function* () {
         if (!discovery.global || globalFiles.length === 0) return []
@@ -143,7 +151,7 @@ export const Plugin = define({
           for (const item of (yield* match(source)).toSorted()) {
             // kete_change start: a project-relative entry never follows a symlink out of its folder (kete/instruction-files.ts)
             const relative = project && !path.isAbsolute(source.startsWith("~/") ? path.join(global.home, source.slice(2)) : source)
-            const resolved = relative ? yield* KeteInstructionFiles.allowed(fs, item, root, home) : yield* fs.resolve(item)
+            const resolved = relative ? yield* KeteInstructionFiles.allowed(fs, item, root, home ?? global.home) : yield* fs.resolve(item)
             if (resolved === undefined) continue
             // kete_change end
             if (watched.has(resolved)) continue

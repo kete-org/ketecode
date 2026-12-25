@@ -315,11 +315,13 @@ export const layer = (options?: Options) =>
         return info ? [new Document({ type: "document", path: plist, info })] : []
       })
 
+      // kete_change start: `kete`, see loadFile
       const loadDirectory = Effect.fnUntraced(function* (
         directory: AbsolutePath,
         references: Set<string>,
-        kete?: "raw" | Map<string, string>, // kete_change
+        kete?: "raw" | Map<string, string>,
       ) {
+        // kete_change end
         return [
           ...(yield* Effect.forEach(ConfigDiscovery.names, (file) =>
             loadFile(path.join(directory, file), references, kete), // kete_change: kete

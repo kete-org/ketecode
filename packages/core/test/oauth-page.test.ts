@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { describe, expect, test } from "bun:test"
 import { OauthCallbackPage } from "../src/oauth/page"
 
@@ -6,7 +7,7 @@ describe("OauthCallbackPage", () => {
     const html = OauthCallbackPage.cancelled({ provider: "Poe" })
 
     expect(html).toContain("Authorization cancelled")
-    expect(html).toContain("You didn't connect OpenCode to Poe.")
+    expect(html).toContain(`You didn't connect ${Brand.displayName} to Poe.`) // kete_change
     expect(html).toContain('data-status="cancelled"')
     expect(html).not.toContain("Authorization failed")
     expect(html).not.toContain("<script>")

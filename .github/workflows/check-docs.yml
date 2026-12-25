@@ -4,13 +4,15 @@ name: check-docs
 # prerenders it, builds search, checks every link and that pages load nothing from outside /docs. The
 # site's deploy runs the same step, so a broken page fails here instead of blocking the deploy.
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-    paths:
-      - services/site/**
-      - packages/protocol/openapi.json
-      - packages/cli/src/config/**
-      - .github/workflows/check-docs.yml
+  # kete_change start: only by hand in Kete Code (upstream workflows stay disabled; docs/upstream-sync.md)
+#  pull_request:
+#    types: [opened, synchronize, reopened, ready_for_review]
+#    paths:
+#      - services/site/**
+#      - packages/protocol/openapi.json
+#      - packages/cli/src/config/**
+#      - .github/workflows/check-docs.yml
+  # kete_change end
   workflow_dispatch:
 
 permissions:

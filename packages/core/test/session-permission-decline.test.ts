@@ -71,6 +71,7 @@ const pluginSupervisor = makeLocationNode({
     RipgrepBinary.node,
     Session.node,
     Shell.node,
+    Global.node, // kete_change: the shell tool's sandbox (kete/shell-guard.ts)
     ShellSelect.node,
     Tool.node,
   ],

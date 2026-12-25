@@ -1,8 +1,8 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import fs from "fs/promises"
 import { realpathSync, watch } from "node:fs"
 import os from "os"
 import path from "path"
-import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { describe, expect } from "bun:test"
 import {
   Cause,
@@ -2495,7 +2495,7 @@ describe("ShellTool", () => {
       return Effect.gen(function* () {
         yield* Effect.promise(() =>
           Bun.write(
-            path.join(tmp.path, "opencode.json"),
+            path.join(tmp.path, Brand.configFiles[0]), // kete_change
             JSON.stringify({ tool_output: { max_lines: 2, max_bytes: 1_000 } }),
           ),
         )

@@ -1,5 +1,4 @@
 import { ServerHandoff } from "@opencode/core/codemode/handoff-signal"
-import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { PersistentPty } from "@opencode/core/persistent-pty"
 import { PtyTicket } from "@opencode/core/pty/ticket"
 import {

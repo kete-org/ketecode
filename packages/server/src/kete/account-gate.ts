@@ -63,7 +63,8 @@ export function middleware(options: {
   return <E, R>(app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
     Effect.gen(function* () {
       const request = yield* HttpServerRequest.HttpServerRequest
-      const path = new URL(request.url, "http://localhost").pathname
+      // A target that is no URL ("//a:b/…") is checked as it was sent.
+      const path = URL.parse(request.url, "http://localhost")?.pathname ?? request.url.split("?", 1)[0]
       const verdict = check(
         { path },
         {

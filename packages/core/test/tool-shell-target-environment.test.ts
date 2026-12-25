@@ -47,6 +47,7 @@ const shellToolNode = makeLocationNode({
     Job.node,
     Location.node,
     Shell.node,
+    Global.node, // kete_change: the shell tool's sandbox (kete/shell-guard.ts)
     RipgrepBinary.node,
     Shell.daemonNode,
     ShellSelect.node,
@@ -163,7 +164,7 @@ const run = (id: Environment.ID, workspaceID?: Workspace.ID) =>
             Environment.node.replace(recordingEnvironmentLayer(sessionSpawns)),
             Shell.daemonNode.replace(Layer.succeed(Shell.Daemon, daemon)),
             PersistentPty.node.replace(disabledPersistentPtyLayer),
-            Session.node.replace(Layer.mock(Session.Service, { revert })),
+            Session.node.replace(Layer.mock(Session.Service, { revert, get: (sessionID) => Effect.fail(new Session.NotFoundError({ sessionID })) })), // kete_change: the shell guard looks the session up
             Config.node.replace(Config.testLayer()),
             Global.node.replace(tempGlobalLayer),
           ]),

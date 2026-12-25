@@ -10,7 +10,7 @@ import { describe, expect, test } from "bun:test"
 import { Effect, Exit } from "effect"
 import { KeteConfinedFs } from "@opencode/util/kete/confined-fs"
 import { KeteLinuxFfi } from "@opencode/util/kete/linux-ffi"
-import { EnvironmentUnavailable } from "../../src/environment/unavailable"
+import { EnvironmentHost } from "../../src/environment/host"
 import { Environment } from "../../src/environment/index"
 import { KeteJobFiles } from "../../src/kete/job-files"
 import { tmpdir } from "../fixture/tmpdir"
@@ -30,7 +30,7 @@ environmentConformance(
       const tmp = yield* Effect.promise(() => tmpdir("kete-job-environment-"))
       const root = openRoot(tmp.path)
       return {
-        files: Environment.makeFiles(KeteJobFiles.driver(root, EnvironmentUnavailable.spawner)),
+        files: Environment.makeFiles(KeteJobFiles.driver(root, EnvironmentHost.unavailableSpawner)),
         root: root.real,
         // No `symlink`: the job driver refuses links by design (below), so the follow-a-link checks
         // don't apply.
@@ -55,7 +55,7 @@ describe.skipIf(!linux)("job driver refuses what the local driver follows", () =
     await fs.symlink(outside, path.join(tree, "linkdir"))
     await fs.symlink("/proc/self/root", path.join(tree, "proc-root"))
     const root = openRoot(tree)
-    const files = Environment.makeFiles(KeteJobFiles.driver(root, EnvironmentUnavailable.spawner))
+    const files = Environment.makeFiles(KeteJobFiles.driver(root, EnvironmentHost.unavailableSpawner))
     const refused = async <A, E>(effect: Effect.Effect<A, E>) => {
       const exit = await Effect.runPromise(Effect.exit(effect))
       expect(Exit.isFailure(exit)).toBe(true)

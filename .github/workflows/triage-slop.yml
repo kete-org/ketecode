@@ -4,8 +4,11 @@ permissions:
   contents: read
 
 on:
-  pull_request_target:
-    types: [labeled]
+  # kete_change start: only by hand in Kete Code (upstream workflows stay disabled; docs/upstream-sync.md)
+#  pull_request_target:
+#    types: [labeled]
+  workflow_dispatch:
+  # kete_change end
 
 jobs:
   close-slop:

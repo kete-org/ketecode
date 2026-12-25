@@ -103,7 +103,8 @@ const sessions = Layer.succeed(Session.Service, {
     Effect.succeed({ id, projectID: projects[id]!, location: { directory: AbsolutePath.make("/project") } }),
 } as unknown as Session.Interface)
 
-const setup = (automationsEnabled?: boolean) =>
+// kete_change: Kete turns automations off unless the config says so
+const setup = (automationsEnabled: boolean | undefined = true) =>
   Effect.gen(function* () {
     const automations = memory()
     const commands: CommandDefinition[] = []
@@ -173,7 +174,7 @@ const paths = (registry: Tool.Interface) =>
     )
 
 describe("AutomationTools", () => {
-  it.effect("are available by default and absent when automations is false", () =>
+  it.effect("are available when automations is true and absent when it is false", () => // kete_change
     Effect.gen(function* () {
       const off = yield* setup(false)
       expect(yield* paths(off.registry)).not.toContain(names[0])
@@ -423,7 +424,7 @@ describe("AutomationTools", () => {
             }),
         },
       }).pipe(
-        Effect.provide(Config.testLayer()),
+        Effect.provide(Config.testLayer([new Document({ type: "document", info: new Info({ automations: true }) })])), // kete_change: off by default
         Effect.provide(Layer.succeed(Automation.Service, memory().service)),
         Effect.provide(sessions),
         Effect.provide(Layer.succeed(Environment.Service, Environment.bare())),

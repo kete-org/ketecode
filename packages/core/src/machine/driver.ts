@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { Machine, Refusal, type Transport } from "@opencode/schema/machine"
 import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
 import { posix, win32 } from "node:path"
@@ -39,7 +40,7 @@ export const describeRefusal = (refusal: Refusal) => {
   switch (refusal.type) {
     case "protocol-mismatch":
       return `worker speaks protocol ${refusal.worker}, this server needs ${refusal.server}; ${
-        refusal.worker < refusal.server ? "update opencode-worker on that machine" : "update OpenCode on this server"
+        refusal.worker < refusal.server ? "update opencode-worker on that machine" : `update ${Brand.displayName} on this server` // kete_change
       }`
     case "protocol-error":
       return "worker sent a first message this server can't read; update opencode-worker on that machine"

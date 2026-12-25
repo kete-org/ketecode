@@ -260,7 +260,7 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
         return Layer.mergeAll(
           Layer.succeed(Location.Service, location),
           ...(options.orgPolicies ? [Layer.succeed(Permission.Service, permissionWith(options.orgPolicies))] : []),
-          Layer.succeed(Environment.Service, Environment.Service.of({ files: {} as any, spawner })),
+          Layer.succeed(Environment.Service, Environment.Service.of({ files: {} as any, spawner } as any)),
           Layer.succeed(Config.Service, Config.Service.of({ entries: () => Effect.sync(() => current) } as any)),
           Layer.succeed(
             Global.Service,

@@ -1,5 +1,6 @@
 export * as CodeModeTool from "./tool.js"
 
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { isDeepStrictEqual } from "node:util"
 import { ToolFailure, type ToolDefinition } from "@opencode/ai/effect"
 import { CodeMode, Namespace, Tool } from "@opencode/codemode"
@@ -347,7 +348,7 @@ const fingerprint = Effect.map(Effect.serviceOption(App.Service), (app) =>
 )
 
 const lost = (runID: string) =>
-  new ToolError({ message: `Script ${runID} was lost: its saved state is gone or from another OpenCode build.` })
+  new ToolError({ message: `Script ${runID} was lost: its saved state is gone or from another ${Brand.displayName} build.` }) // kete_change
 
 /** A saved run this build can resume. */
 type Resumable = {

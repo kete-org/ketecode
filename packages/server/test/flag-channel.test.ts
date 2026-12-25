@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { TestAI } from "../../ai/src/testing"
 import { expect } from "bun:test"
 import { Agent } from "@opencode/core/agent"
@@ -73,7 +74,7 @@ const runChannel = (channel: "dev" | "latest") =>
     const sessions = Context.get(context, Session.Service)
     const locations = Context.get(context, LocationServiceMap.Service)
     const { db } = Context.get(context, Database.Service)
-    expect(Context.get(context, App.Service)).toEqual({ name: "opencode", version: "test", channel })
+    expect(Context.get(context, App.Service)).toEqual({ name: Brand.cliName, version: "test", channel }) // kete_change
 
     const session = yield* sessions.create({
       title: `channel-${channel}`,
@@ -83,7 +84,7 @@ const runChannel = (channel: "dev" | "latest") =>
     })
 
     expect(yield* App.Service.pipe(Effect.provide(locations.get(session.location)))).toEqual({
-      name: "opencode",
+      name: Brand.cliName, // kete_change
       version: "test",
       channel,
     })

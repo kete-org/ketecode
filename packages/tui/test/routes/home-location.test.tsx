@@ -44,15 +44,17 @@ test("switching Home between worktrees loads the branch of each", async () => {
     await setup.waitForFrame((frame) => frame.includes(alpha) && frame.includes(beta))
     await setup.waitFor(() => setup.renderer.currentFocusedRenderable instanceof InputRenderable)
     await setup.mockInput.typeText(filter)
-    await setup.waitForFrame((frame) => !frame.includes(filter === "alpha" ? beta : alpha))
+    // kete_change: the status line keeps showing the current directory, so look at the list rows only
+    await setup.waitForFrame((frame) => !(filter === "alpha" ? /^\s+beta\s*$/m : /^\s+alpha\s*$/m).test(frame))
     setup.mockInput.pressEnter()
   }
 
   await select("alpha")
-  await setup.waitForFrame((frame) => frame.includes(`${alpha}:alpha`))
+  await setup.waitForFrame((frame) => frame.includes(`${alpha} · alpha`)) // kete_change
   await select("beta")
-  const frame = await setup.waitForFrame((frame) => frame.includes(`${beta}:beta`))
+  // kete_change: Kete's status line shows "directory · branch"
+  const frame = await setup.waitForFrame((frame) => frame.includes(`${beta} · beta`))
 
-  expect(frame).toContain(`${beta}:beta`)
+  expect(frame).toContain(`${beta} · beta`) // kete_change
   expect(vcs).toContain(beta)
 })

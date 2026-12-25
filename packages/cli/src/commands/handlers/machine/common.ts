@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import {
   isConflictError,
   isForbiddenError,
@@ -106,7 +107,7 @@ export function formatMachineDetails(status: MachineStatus) {
   if (reason.type === "protocol-error")
     return "worker sent a first message this server can't read; update opencode-worker on that machine"
   const update =
-    reason.worker < reason.server ? "update opencode-worker on that machine" : "update OpenCode on this server"
+    reason.worker < reason.server ? "update opencode-worker on that machine" : `update ${Brand.displayName} on this server` // kete_change
   return `worker speaks protocol ${reason.worker}, this server needs ${reason.server}; ${update}`
 }
 

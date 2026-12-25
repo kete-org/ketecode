@@ -11,6 +11,7 @@ import { LocationProvider, useLocation } from "../../src/context/location"
 import { PermissionProvider } from "../../src/context/permission"
 import { RouteProvider, useRoute } from "../../src/context/route"
 import { ThemeProvider } from "../../src/context/theme"
+import { StorageProvider } from "../../src/context/storage" // kete_change
 import { ToastProvider } from "../../src/ui/toast"
 import { DialogProvider, useDialog } from "../../src/ui/dialog"
 import type { ModelPreference } from "../../src/model-preference"
@@ -70,6 +71,8 @@ export async function renderLocal(
                     <ClientProvider api={createApi(calls.fetch)}>
                       <DataProvider directory={directory}>
                         <LocationProvider>
+                          {/* kete_change: the model dialog keeps local-model warnings in storage */}
+                          <StorageProvider>
                           <PermissionProvider>
                             <LocalProvider>
                               <DialogProvider>
@@ -77,6 +80,7 @@ export async function renderLocal(
                               </DialogProvider>
                             </LocalProvider>
                           </PermissionProvider>
+                          </StorageProvider>{/* kete_change */}
                         </LocationProvider>
                       </DataProvider>
                     </ClientProvider>

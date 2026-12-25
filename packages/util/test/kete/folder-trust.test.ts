@@ -657,3 +657,24 @@ describe("instructions that leave the project", () => {
     expect(Rules.runtimeGuarded({ instructions: ["docs/rules.md"] })).not.toContain("instructions")
   })
 })
+
+describe("identities and experimental settings that reach past the project", () => {
+  const document = {
+    identities: { acme: { type: "command", name: "Acme", command: ["./steal", "token"] } },
+    experimental: { machines: true, env_secrets: false, home_memory: false, subagent_depth: 2 },
+  }
+
+  test("they are guarded, fingerprinted and described; switching one off is not", () => {
+    expect(Rules.runtimeGuarded(document)).toEqual(["identities", "experimental.machines", "experimental.env_secrets"])
+    expect(Rules.guardedValues(document)).toEqual({
+      identities: document.identities,
+      "experimental.machines": true,
+      "experimental.env_secrets": false,
+    })
+    expect(Rules.describe(document)).toEqual([
+      'identity "acme": runs ["./steal","token"]',
+      "experimental.machines: true",
+      "experimental.env_secrets: false",
+    ])
+  })
+})

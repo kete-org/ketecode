@@ -84,7 +84,7 @@ const Handlers = Runtime.handlers(Commands, {
     import: () => import("./commands/handlers/auth/import"),
     switch: () => import("./commands/handlers/auth/switch"),
   },
-  login: () => import("./commands/handlers/auth/login"),
+  // kete_change: upstream's hidden `login` alias is not kept; `kete login` signs in to Kete Code
   debug: {
     agents: () => import("./commands/handlers/debug/agents"),
     config: () => import("./commands/handlers/debug/config"),

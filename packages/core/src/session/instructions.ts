@@ -1,7 +1,7 @@
 export * as SessionInstructions from "./instructions.js"
 
 import type { PlatformPath } from "path"
-import { Context, Effect, Layer, Option, Ref, Result, Schema } from "effect"
+import { Context, Effect, Layer, Option, Ref, Result, Schema, Semaphore } from "effect" // kete_change: Semaphore
 import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { FSUtil } from "@opencode/util/fs-util"
 import { comparablePathKey, containsDirectory, sameDirectory } from "@opencode/util/path"
@@ -36,6 +36,12 @@ export interface Interface {
     readonly isDirectory: boolean
     readonly names: ReadonlyArray<string>
   }) => Effect.Effect<void, MessageDecodeError>
+  // kete_change start: loads the memory files kete/memory-files.ts picked, each once per visible history
+  readonly load: (input: {
+    readonly sessionID: SessionSchema.ID
+    readonly paths: ReadonlyArray<string>
+  }) => Effect.Effect<void, MessageDecodeError | FSUtil.Error>
+  // kete_change end
 }
 
 export class Service extends Context.Service<Service, Interface>()("@opencode/SessionInstructions") {}
@@ -237,7 +243,30 @@ const layer = Layer.effect(
       )
     })
 
-    return Service.of({ discover })
+    // kete_change start
+    const loading = Semaphore.makeUnsafe(1)
+    const load: Interface["load"] = (input) =>
+      loading.withPermit(
+        Effect.gen(function* () {
+          const injected = yield* previouslyInjected(database.db, input.sessionID)
+          const files: InstructionDiscovery.File[] = []
+          for (const path of new Set(input.paths)) {
+            if (injected.has(normalizeKey(path))) continue
+            const content = yield* fs.readFileStringSafe(path)
+            if (content !== undefined) files.push(new InstructionDiscovery.File({ path, content }))
+          }
+          if (files.length === 0) return
+          yield* bus.publish(SessionEvent.Synthetic, {
+            sessionID: input.sessionID,
+            text: InstructionDiscovery.render(files),
+            description: `Loaded ${files.map((file) => describePath(root, file.path, environment.path)).join(", ")}`,
+            metadata: { instruction: { paths: files.map((file) => file.path) } },
+          })
+        }),
+      )
+    // kete_change end
+
+    return Service.of({ discover, load }) // kete_change: load
   }),
 )
 

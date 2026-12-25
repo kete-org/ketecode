@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { describe, expect, test } from "bun:test"
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -295,7 +296,7 @@ const quirks: ReadonlyArray<{
                   _tag: "Failure",
                   failure: {
                     message:
-                      'MCP tool "echo" on server "fixture" lost its reply before it finished. It may already have run, and OpenCode did not repeat it. Check before calling it again.',
+                      `MCP tool "echo" on server "fixture" lost its reply before it finished. It may already have run, and ${Brand.displayName} did not repeat it. Check before calling it again.`, // kete_change
                   },
                 },
           )

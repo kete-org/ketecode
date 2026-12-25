@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
@@ -29,9 +30,9 @@ it.live(
       const ask = path.join(dir, "ask")
       yield* Effect.promise(async () => {
         await Promise.all([global, enabled, ask].map((item) => fs.mkdir(item, { recursive: true })))
-        await fs.writeFile(path.join(global, "opencode.json"), JSON.stringify({ automations: true }))
-        await fs.writeFile(path.join(enabled, "opencode.json"), JSON.stringify({}))
-        await fs.writeFile(path.join(ask, "opencode.json"), JSON.stringify({ permission: { execute: "ask" } }))
+        await fs.writeFile(path.join(global, Brand.configFiles[0]), JSON.stringify({ automations: true })) // kete_change
+        await fs.writeFile(path.join(enabled, Brand.configFiles[0]), JSON.stringify({})) // kete_change
+        await fs.writeFile(path.join(ask, Brand.configFiles[0]), JSON.stringify({ permission: { execute: "ask" } })) // kete_change
       })
       const handler = yield* ServerFetch.make({
         app: { version: "test" },
@@ -172,7 +173,7 @@ it.live(
         expect(await api.experimental.automation.list({ sessionID: session.id })).toEqual([])
 
         // Turn off the directory that still owns the standalone automation. Even unfiltered lists must hide it.
-        await fs.writeFile(path.join(enabled, "opencode.json"), JSON.stringify({ automations: false }))
+        await fs.writeFile(path.join(enabled, Brand.configFiles[0]), JSON.stringify({ automations: false })) // kete_change
         await api.location.reload()
         expect(await api.experimental.automation.list({})).toEqual([])
         await expect(api.experimental.automation.get({ automationID: standalone.id })).rejects.toMatchObject({
@@ -210,6 +211,8 @@ it.live(
 it.live("runs due automations in standalone ServerProcess.start without lifecycle", () =>
   Effect.gen(function* () {
     const dir = (yield* tmpdirScoped("opencode-automation-serve-")).path
+    // kete_change: automations are off by default in Kete Code
+    yield* Effect.promise(() => fs.writeFile(path.join(dir, Brand.configFiles[0]), JSON.stringify({ automations: true }))) // kete_change
     const server = yield* startServer(dir)
     const api = OpenCode.make({ baseUrl: server.base, headers: server.headers })
 
@@ -249,8 +252,9 @@ it.live("starts one child for a due automation when two servers share a database
     const dbPath = path.join(dir, "shared.db")
     yield* Effect.promise(() =>
       fs.writeFile(
-        path.join(dir, "opencode.json"),
+        path.join(dir, Brand.configFiles[0]), // kete_change
         JSON.stringify({
+          automations: true, // kete_change: off by default in Kete Code
           // Exercise the child's durable prompt and wake, not inference through a default provider.
           policies: [{ action: "provider.use", resource: "*", effect: "deny" }],
         }),

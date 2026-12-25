@@ -176,7 +176,7 @@ function TextareaBindings() {
         "input.delete.word.backward",
         "input.select.all",
         "input.submit",
-      ].flatMap((command) => config.keybinds.get(command)),
+      ].flatMap((command) => config.keybinds.get(command) as readonly Binding[]), // kete_change: the helper takes bindings for any target, ours are typed for the renderer; Bun's checker refuses that
     ),
   }))
   return null

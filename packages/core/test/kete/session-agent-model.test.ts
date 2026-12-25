@@ -1,11 +1,12 @@
 import { expect } from "bun:test"
-import { LLMClient, LanguageModel } from "@opencode/ai/effect"
-import { OpenAIChat } from "@opencode/ai/protocols"
+import { LanguageModel } from "@opencode/ai/effect"
+import { ChatCompletions } from "@opencode/ai/apis"
+import { TestAI } from "@opencode/ai/testing"
 import { Agent } from "@opencode/core/agent"
 import { Bus } from "@opencode/core/bus"
 import { Database } from "@opencode/core/database/database"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { llmClient } from "@opencode/core/effect/app-node-platform"
+import { aiClient } from "@opencode/core/effect/app-node-platform"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { Instructions } from "@opencode/core/instructions/index"
 import { InstructionBuiltIns } from "@opencode/core/instructions/builtins"
@@ -27,15 +28,16 @@ import { SessionStore } from "@opencode/core/session/store"
 import { SkillInstructions } from "@opencode/core/skill/instructions"
 import { Tool } from "@opencode/core/tool"
 import { LayerNode } from "@opencode/util/effect/layer-node"
-import { Effect, Layer, Stream } from "effect"
+import { Effect, Layer } from "effect"
 import { testEffect } from "../lib/effect"
 
 // A Session created without a model (`kete run --agent <name>`) runs its agent's model, not the
 // server default: a managed agent's gateway calls must name the agent's model (ADR 0008).
 
 const requested: Array<Model.Ref | undefined> = []
-const language = LanguageModel.make({ id: "any", provider: "test", route: OpenAIChat.route })
-const models = Layer.mock(SessionRunnerModel.Service)({
+const language = LanguageModel.make({ id: "any", provider: "test", api: ChatCompletions.with({ baseURL: "https://api.test/v1", metadataKey: "openai" }) })
+const models = Layer.succeed(SessionRunnerModel.Service)({
+  select: (session) => Effect.fail(new SessionRunnerModel.ModelNotSelectedError({ sessionID: session.id })),
   resolve: (session) =>
     Effect.sync(() => {
       requested.push(session.model)
@@ -60,14 +62,14 @@ const it = testEffect(
       InstructionBuiltIns.node,
       SessionContext.node,
       PluginHooks.node,
-      llmClient,
+      aiClient,
     ]),
     [
-      llmClient.replace(Layer.mock(LLMClient.Service)({ stream: () => Stream.die(new Error("unused")) })),
+      aiClient.replace(TestAI.layer({})),
       SessionRunnerModel.node.replace(models),
       InstructionBuiltIns.node.replace(Layer.mock(InstructionBuiltIns.Service, { load: empty })),
       InstructionDiscovery.node.replace(
-        Layer.mock(InstructionDiscovery.Service, { project: true, global: true, load: empty }),
+        Layer.mock(InstructionDiscovery.Service, { project: true, claude: false, global: true, load: empty }),
       ),
       SkillInstructions.node.replace(Layer.mock(SkillInstructions.Service, { load: empty })),
       ReferenceInstructions.node.replace(Layer.mock(ReferenceInstructions.Service, { load: empty })),

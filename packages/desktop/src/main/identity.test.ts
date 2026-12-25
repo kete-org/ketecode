@@ -5,37 +5,37 @@ test.each([
   {
     channel: "dev",
     packaged: true,
-    appName: "OpenCode Dev",
-    appID: "ai.opencode.desktop.dev",
-    appUserModelID: "ai.opencode.desktop.dev",
+    appName: "Kete Code Dev", // kete_change
+    appID: "ai.ketecode.desktop.dev", // kete_change
+    appUserModelID: "ai.ketecode.desktop.dev", // kete_change
   },
   {
     channel: "beta",
     packaged: true,
-    appName: "OpenCode Beta",
-    appID: "ai.opencode.desktop.beta",
-    appUserModelID: "ai.opencode.desktop.beta",
+    appName: "Kete Code Beta", // kete_change
+    appID: "ai.ketecode.desktop.beta", // kete_change
+    appUserModelID: "ai.ketecode.desktop.beta", // kete_change
   },
   {
     channel: "prod",
     packaged: true,
-    appName: "OpenCode",
-    appID: "ai.opencode.desktop",
-    appUserModelID: "ai.opencode.desktop",
+    appName: "Kete Code", // kete_change
+    appID: "ai.ketecode.desktop", // kete_change
+    appUserModelID: "ai.ketecode.desktop", // kete_change
   },
   {
     channel: "local",
     packaged: false,
-    appName: "OpenCode Dev",
-    appID: "ai.opencode.desktop.dev",
-    appUserModelID: "ai.opencode.desktop.local",
+    appName: "Kete Code Dev", // kete_change
+    appID: "ai.ketecode.desktop.dev", // kete_change
+    appUserModelID: "ai.ketecode.desktop.local", // kete_change
   },
   {
     channel: "dev",
     packaged: false,
-    appName: "OpenCode Dev",
-    appID: "ai.opencode.desktop.dev",
-    appUserModelID: "ai.opencode.desktop.local",
+    appName: "Kete Code Dev", // kete_change
+    appID: "ai.ketecode.desktop.dev", // kete_change
+    appUserModelID: "ai.ketecode.desktop.local", // kete_change
   },
 ] as const)(
   "identity for $channel (packaged=$packaged) isolates unpackaged AUMID from installed channels",
@@ -44,24 +44,24 @@ test.each([
   },
 )
 
-const installedExe = "C:\\Users\\user\\AppData\\Local\\Programs\\ai.opencode.desktop.dev\\OpenCode Dev.exe"
+const installedExe = "C:\\Users\\user\\AppData\\Local\\Programs\\ai.ketecode.desktop.dev\\Kete Code Dev.exe" // kete_change
 
 const devElectron = "D:\\repo\\node_modules\\electron\\dist\\electron.exe"
 
 test.each([
   {
     name: "unpackaged Electron.lnk claiming the installed dev AUMID",
-    shortcut: { appUserModelId: "ai.opencode.desktop.dev", target: devElectron },
+    shortcut: { appUserModelId: "ai.ketecode.desktop.dev", target: devElectron }, // kete_change
     expected: true,
   },
   {
     name: "case-insensitive AUMID match",
-    shortcut: { appUserModelId: "AI.OpenCode.Desktop.Dev", target: devElectron },
+    shortcut: { appUserModelId: "AI.KeteCode.Desktop.Dev", target: devElectron }, // kete_change
     expected: true,
   },
   {
     name: "unpackaged Electron.lnk with the isolated local AUMID",
-    shortcut: { appUserModelId: "ai.opencode.desktop.local", target: devElectron },
+    shortcut: { appUserModelId: "ai.ketecode.desktop.local", target: devElectron }, // kete_change
     expected: false,
   },
   {
@@ -76,9 +76,9 @@ test.each([
   },
   {
     name: "shortcut targeting the installed executable itself",
-    shortcut: { appUserModelId: "ai.opencode.desktop.dev", target: installedExe.toLowerCase() },
+    shortcut: { appUserModelId: "ai.ketecode.desktop.dev", target: installedExe.toLowerCase() }, // kete_change
     expected: false,
   },
 ])("isCollidingDevShortcut returns $expected for $name", ({ shortcut, expected }) => {
-  expect(isCollidingDevShortcut(shortcut, "ai.opencode.desktop.dev", installedExe)).toBe(expected)
+  expect(isCollidingDevShortcut(shortcut, "ai.ketecode.desktop.dev", installedExe)).toBe(expected) // kete_change
 })

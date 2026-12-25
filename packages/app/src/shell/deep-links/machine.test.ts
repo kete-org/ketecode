@@ -8,9 +8,9 @@ import {
   type DeepLinkEvent,
 } from "./machine"
 
-const project = `opencode://open-project?directory=${encodeURIComponent("C:\\work\\api")}`
+const project = `kete://open-project?directory=${encodeURIComponent("C:\\work\\api")}` // kete_change
 
-const session = `opencode://new-session?directory=%2Frepo&prompt=${encodeURIComponent("fix the build")}`
+const session = `kete://new-session?directory=%2Frepo&prompt=${encodeURIComponent("fix the build")}` // kete_change
 
 const ready = transitionDeepLinks(INITIAL_DEEP_LINK_STATE, { type: "server.ready" }).state
 
@@ -35,47 +35,47 @@ const asked = (effects: readonly DeepLinkEffect[]) =>
 describe("deep links", () => {
   test.each([
     { url: project, link: { type: "open-project", directory: "C:\\work\\api" } },
-    { url: "opencode://open-project?directory=/repo", link: { type: "open-project", directory: "/repo" } },
-    { url: "opencode://open-project?directory=C:/work/api", link: { type: "open-project", directory: "C:/work/api" } },
+    { url: "kete://open-project?directory=/repo", link: { type: "open-project", directory: "/repo" } }, // kete_change
+    { url: "kete://open-project?directory=C:/work/api", link: { type: "open-project", directory: "C:/work/api" } }, // kete_change
     { url: session, link: { type: "new-session", directory: "/repo", prompt: "fix the build" } },
     {
-      url: "opencode://new-session?directory=/repo",
+      url: "kete://new-session?directory=/repo", // kete_change
       link: { type: "new-session", directory: "/repo", prompt: undefined },
     },
-    { url: "opencode://session/ses_abc123", link: { type: "session", sessionID: "ses_abc123" } },
-    { url: "opencode://session", link: undefined },
-    { url: "opencode://session/", link: undefined },
-    { url: "opencode://session/msg_abc", link: undefined },
-    { url: "opencode://session/ses_abc/extra", link: undefined },
-    { url: "opencode://session/ses_abc%2Fextra", link: undefined },
-    { url: "opencode://session/ses..abc", link: undefined },
-    { url: "opencode://session/ses_abc%00", link: undefined },
-    { url: "opencode://session/ses_abc%E2%80%AE", link: undefined },
-    { url: "opencode://session/ses%20abc", link: undefined },
+    { url: "kete://session/ses_abc123", link: { type: "session", sessionID: "ses_abc123" } }, // kete_change
+    { url: "kete://session", link: undefined }, // kete_change
+    { url: "kete://session/", link: undefined }, // kete_change
+    { url: "kete://session/msg_abc", link: undefined }, // kete_change
+    { url: "kete://session/ses_abc/extra", link: undefined }, // kete_change
+    { url: "kete://session/ses_abc%2Fextra", link: undefined }, // kete_change
+    { url: "kete://session/ses..abc", link: undefined }, // kete_change
+    { url: "kete://session/ses_abc%00", link: undefined }, // kete_change
+    { url: "kete://session/ses_abc%E2%80%AE", link: undefined }, // kete_change
+    { url: "kete://session/ses%20abc", link: undefined }, // kete_change
     { url: "https://session/ses_abc", link: undefined },
-    { url: "opencode://open-project", link: undefined },
-    { url: "opencode://open-project?directory=%2Frepo%0A", link: undefined },
-    { url: "opencode://open-project?directory=%2Frepo%E2%80%AE", link: undefined },
-    { url: "opencode://open-project?directory=repo", link: undefined },
-    { url: "opencode://open-project?directory=~%2Frepo", link: undefined },
-    { url: "opencode://open-project?directory=C%3Arepo", link: undefined },
-    { url: "opencode://open-project?directory=%5Crepo", link: undefined },
-    { url: "opencode://open-project?directory=%2Frepo%2F..%2F..%2Fnet%2Fhost", link: undefined },
-    { url: "opencode://open-project?directory=%5C%5Chost%5Cshare", link: undefined },
-    { url: "opencode://open-project?directory=%5C%5C%3F%5CUNC%5Chost%5Cshare", link: undefined },
-    { url: "opencode://open-project?directory=%2F%2Fhost%2Fshare", link: undefined },
-    { url: "opencode://open-project?directory=%2F%5Chost%5Cshare", link: undefined },
-    { url: "opencode://open-project?directory=%2FNet%2Fhost%2Fshare", link: undefined },
-    { url: "opencode://open-project?directory=file%3A%2F%2Fhost%2Fshare", link: undefined },
-    { url: "opencode://console/authorized?window=a", link: undefined },
+    { url: "kete://open-project", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%2Frepo%0A", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%2Frepo%E2%80%AE", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=repo", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=~%2Frepo", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=C%3Arepo", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%5Crepo", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%2Frepo%2F..%2F..%2Fnet%2Fhost", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%5C%5Chost%5Cshare", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%5C%5C%3F%5CUNC%5Chost%5Cshare", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%2F%2Fhost%2Fshare", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%2F%5Chost%5Cshare", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=%2FNet%2Fhost%2Fshare", link: undefined }, // kete_change
+    { url: "kete://open-project?directory=file%3A%2F%2Fhost%2Fshare", link: undefined }, // kete_change
+    { url: "kete://console/authorized?window=a", link: undefined }, // kete_change
     { url: "https://open-project?directory=/repo", link: undefined },
-    { url: "opencode://open-project/%E0%A4%A%", link: undefined },
+    { url: "kete://open-project/%E0%A4%A%", link: undefined }, // kete_change
   ])("reads $url", ({ url, link }) => {
     expect(parseDeepLink(url)).toEqual(link)
   })
 
   test("rejects a session id too long to be one", () => {
-    expect(parseDeepLink(`opencode://session/ses_${"a".repeat(256)}`)).toBeUndefined()
+    expect(parseDeepLink(`kete://session/ses_${"a".repeat(256)}`)).toBeUndefined() // kete_change
   })
 
   test("a link opens nothing until the user accepts its folder", () => {
@@ -92,7 +92,7 @@ describe("deep links", () => {
   })
 
   test("a session link opens without asking once the server is ready", () => {
-    const received = transitionDeepLinks(ready, { type: "links.received", urls: ["opencode://session/ses_abc"] })
+    const received = transitionDeepLinks(ready, { type: "links.received", urls: ["kete://session/ses_abc"] }) // kete_change
 
     expect(asked(received.effects)).toEqual([])
     expect(opened(received.effects)).toEqual(["ses_abc"])
@@ -130,10 +130,10 @@ describe("deep links", () => {
 
   test("a link that started the app is asked about at once, and opens once the app's server is ready", () => {
     const result = replay([
-      { type: "links.received", urls: [project, "opencode://console/authorized?window=a"] },
+      { type: "links.received", urls: [project, "kete://console/authorized?window=a"] }, // kete_change
       { type: "server.lost" },
       { type: "link.accepted", attempt: 1 },
-      { type: "links.received", urls: [session, "opencode://session/ses_abc"] },
+      { type: "links.received", urls: [session, "kete://session/ses_abc"] }, // kete_change
       { type: "link.accepted", attempt: 2 },
     ])
 
@@ -167,7 +167,7 @@ describe("deep links", () => {
   test("a link the app doesn't open changes nothing", () => {
     const next = transitionDeepLinks(INITIAL_DEEP_LINK_STATE, {
       type: "links.received",
-      urls: ["opencode://other", "opencode://open-project?directory=%5C%5Chost%5Cshare"],
+      urls: ["kete://other", "kete://open-project?directory=%5C%5Chost%5Cshare"], // kete_change
     })
 
     expect(next.state).toBe(INITIAL_DEEP_LINK_STATE)

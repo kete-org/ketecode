@@ -74,6 +74,7 @@ const it = testEffect(
           new Document({
             type: "document",
             info: new Info({
+              automations: true, // kete_change: off unless configured (docs/loop.md)
               experimental: new ConfigExperimental.Info({
                 location_idle_timeout: Duration.seconds(1),
               }),

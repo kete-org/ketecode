@@ -8,7 +8,7 @@ import { prefersReducedMotion } from "@opencode/ui/motion"
 import { Titlebar } from "@/shell/titlebar/titlebar"
 import { usePlatform } from "@/runtime/platform/platform"
 import { ToastRegion } from "@/shell/notifications/toast"
-import { createTipToasts } from "@/tips/model"
+// import { createTipToasts } from "@/tips/model" // kete_change: see below
 import { useDeepLinks } from "@/shell/deep-links/deep-links"
 import { UploadToastHost } from "@/composer/attachments/uploads"
 import { useSettingsSurface } from "@/settings/surface"
@@ -140,7 +140,8 @@ function MainShell(props: ParentProps) {
   const layout = useLayout()
   const mobile = createMediaQuery("(max-width: 767px)")
 
-  createTipToasts()
+  // kete_change: no tips; they advertise OpenCode's other products and look up which apps are installed
+  // createTipToasts()
 
   useDeepLinks()
 

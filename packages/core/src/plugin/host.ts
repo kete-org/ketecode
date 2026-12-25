@@ -1,5 +1,6 @@
 export * as PluginHost from "./host.js"
 
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { Plugin } from "@opencode/plugin/effect"
 import type { IntegrationMethodRegistration } from "@opencode/plugin/effect/integration"
 import { EventManifest } from "@opencode/schema/event-manifest"
@@ -341,7 +342,7 @@ export const makeFactory = Effect.fn("PluginHost.makeFactory")(function* (plugin
             sessionID: session.id,
             directory: session.location.directory,
             time: yield* Clock.currentTimeMillis,
-            title: input.title ?? (session.title || "OpenCode"),
+            title: input.title ?? (session.title || Brand.displayName), // kete_change
             body: input.body,
             data: {},
             attention: input.attention ?? false,

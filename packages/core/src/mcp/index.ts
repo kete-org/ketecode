@@ -1,5 +1,6 @@
 export * as Mcp from "./index.js"
 
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { Mcp } from "@opencode/schema/mcp"
 import { McpEvent } from "@opencode/schema/mcp-event"
 import { ephemeral } from "@opencode/schema/event"
@@ -1430,7 +1431,7 @@ export const layer = (options?: Options) =>
                     tool: input.name,
                     message:
                       error instanceof McpError.ReplyLostError
-                        ? `MCP tool "${input.name}" on ${owner} "${server}" lost its reply before it finished. It may already have run, and OpenCode did not repeat it. Check before calling it again.`
+                        ? `MCP tool "${input.name}" on ${owner} "${server}" lost its reply before it finished. It may already have run, and ${Brand.displayName} did not repeat it. Check before calling it again.` // kete_change
                         : `MCP tool "${input.name}" on ${owner} "${server}" failed: ${error.message}`,
                   }),
             )
@@ -1454,7 +1455,7 @@ export const layer = (options?: Options) =>
                   ? new ToolCallError({
                       server,
                       tool: input.name,
-                      message: `MCP tool "${input.name}" on server "${server}" was interrupted when the connection was replaced. It may already have run, and OpenCode did not repeat it. Check before calling it again.`,
+                      message: `MCP tool "${input.name}" on server "${server}" was interrupted when the connection was replaced. It may already have run, and ${Brand.displayName} did not repeat it. Check before calling it again.`, // kete_change
                     })
                   : error,
               ),

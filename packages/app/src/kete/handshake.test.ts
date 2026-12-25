@@ -24,24 +24,24 @@ const answer = (protocol: number) => () =>
 describe("handshake in checkServerHealth", () => {
   test("a server on the same protocol is healthy", async () => {
     const { fetch } = fakeFetch(answer(KeteHandshakeRpc.PROTOCOL))
-    expect(await checkServerHealth(server, fetch)).toEqual({ healthy: true, version: "1.2.3" })
+    expect(await checkServerHealth(server, fetch)).toEqual({ type: "healthy", version: "1.2.3" })
   })
 
   test("a server on another protocol is incompatible", async () => {
     const { fetch } = fakeFetch(answer(KeteHandshakeRpc.PROTOCOL + 1))
-    expect(await checkServerHealth(server, fetch)).toEqual({ healthy: false, incompatible: true, version: "1.2.3" })
+    expect(await checkServerHealth(server, fetch)).toEqual({ type: "incompatible" })
   })
 
   test("a result that does not decode is incompatible", async () => {
     const { fetch } = fakeFetch(() => Response.json({ output: { nope: true } }))
-    expect(await checkServerHealth(server, fetch)).toMatchObject({ healthy: false, incompatible: true })
+    expect(await checkServerHealth(server, fetch)).toMatchObject({ type: "incompatible" })
   })
 
   test("a server without the RPC is incompatible", async () => {
     const { fetch } = fakeFetch(() =>
       Response.json({ _tag: "RpcError", type: "rpc.unavailable", message: "no such rpc" }, { status: 400 }),
     )
-    expect(await checkServerHealth(server, fetch)).toMatchObject({ healthy: false, incompatible: true })
+    expect(await checkServerHealth(server, fetch)).toMatchObject({ type: "incompatible" })
   })
 
   test("a transport failure on the handshake is retried and is not incompatible", async () => {
@@ -49,7 +49,7 @@ describe("handshake in checkServerHealth", () => {
       throw new TypeError("fetch failed")
     })
     const result = await checkServerHealth(server, fetch, { retryDelayMs: 0 })
-    expect(result).toEqual({ healthy: false })
+    expect(result).toEqual({ type: "unreachable" })
     expect(calls.handshake).toBe(3)
   })
 
@@ -57,7 +57,7 @@ describe("handshake in checkServerHealth", () => {
     const { fetch, calls } = fakeFetch(() =>
       Response.json({ _tag: "UnauthorizedError", message: "Authentication required" }, { status: 401 }),
     )
-    expect(await checkServerHealth(server, fetch)).toEqual({ healthy: false, unauthorized: true })
+    expect(await checkServerHealth(server, fetch)).toEqual({ type: "unauthorized" })
     expect(calls.handshake).toBe(1)
   })
 })

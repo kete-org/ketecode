@@ -2,6 +2,7 @@ export * as Shell from "./shell.js"
 
 import path from "path"
 import { Brand } from "@opencode/util/kete/brand" // kete_change
+import { KeteJobMode } from "@opencode/util/kete/job-mode" // kete_change
 import { isUtf8 } from "node:buffer"
 import {
   Context,
@@ -709,7 +710,7 @@ const layer = () =>
       const runFork = yield* FiberSet.makeRuntime()
       const outputDir = path.join(global.data, DIRECTORY, location.project.id)
       // Take local commands back before returning the service so session restart recovery sees them.
-      const daemonRuns = environment.local && PersistentPty.available ? yield* daemon.at(location) : undefined
+      const daemonRuns = environment.local && PersistentPty.available && !KeteJobMode.enabled() ? yield* daemon.at(location) : undefined // kete_change: a job's commands run only through its isolated runner (kete/tool-runner.ts)
 
       // Sweep expired remote output files on spawn, at most hourly per target directory.
       const sweptRemoteDirs = new Map<string, number>()

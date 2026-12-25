@@ -208,6 +208,8 @@ function direntKind(type: number): Kind | undefined {
 export interface Ops {
   readonly read: (value: string, range?: { readonly offset: number; readonly length: number }) => Promise<Outcome<{ readonly info: Stat; readonly bytes: Uint8Array }>>
   readonly write: (value: string, bytes: Uint8Array) => Promise<Outcome<void>>
+  /** Adds bytes to the end of a file, creating it when missing. */
+  readonly append: (value: string, bytes: Uint8Array) => Promise<Outcome<void>>
   readonly stat: (value: string) => Promise<Outcome<Stat>>
   readonly list: (value: string) => Promise<Outcome<Entry[]>>
   readonly remove: (value: string) => Promise<Outcome<void>>
@@ -303,6 +305,26 @@ export function ops(root: Root): Ops {
     return ok(undefined)
   }
 
+  const writeWith = async (value: string, bytes: Uint8Array, mode: number): Promise<Outcome<void>> => {
+    const rel = inside(root, value)
+    if (rel.kind !== "ok") return rel
+    if (rel.value === ".") return failed("EISDIR")
+    const { parent, name } = parentAndName(rel.value)
+    const dir = mkdirp(parent)
+    if (dir.kind !== "ok") return dir
+    const fd = withFdSync(sys, dir.value, (dirfd) =>
+      openAt(root, dirfd, name, F.O_WRONLY | F.O_CREAT | mode | F.O_NOCTTY | F.O_NONBLOCK, 0o666),
+    )
+    if (fd.kind !== "ok") return fd.kind === "missing" ? failed("ENOENT") : fd
+    return withFd(sys, fd.value, async (handle) => {
+      const info = await fstatOf(root, handle)
+      if (info.kind !== "ok") return info
+      if (info.value.type !== "file") return failed(`not a regular file (${info.value.type})`)
+      const written = await sys.writeAll(handle, bytes)
+      return written.ok ? ok(undefined) : fromErrno(written.errno)
+    })
+  }
+
   return {
     read: async (value, range) => {
       const rel = inside(root, value)
@@ -330,25 +352,8 @@ export function ops(root: Root): Ops {
       })
     },
 
-    write: async (value, bytes) => {
-      const rel = inside(root, value)
-      if (rel.kind !== "ok") return rel
-      if (rel.value === ".") return failed("EISDIR")
-      const { parent, name } = parentAndName(rel.value)
-      const dir = mkdirp(parent)
-      if (dir.kind !== "ok") return dir
-      const fd = withFdSync(sys, dir.value, (dirfd) =>
-        openAt(root, dirfd, name, F.O_WRONLY | F.O_CREAT | F.O_TRUNC | F.O_NOCTTY | F.O_NONBLOCK, 0o666),
-      )
-      if (fd.kind !== "ok") return fd.kind === "missing" ? failed("ENOENT") : fd
-      return withFd(sys, fd.value, async (handle) => {
-        const info = await fstatOf(root, handle)
-        if (info.kind !== "ok") return info
-        if (info.value.type !== "file") return failed(`not a regular file (${info.value.type})`)
-        const written = await sys.writeAll(handle, bytes)
-        return written.ok ? ok(undefined) : fromErrno(written.errno)
-      })
-    },
+    write: (value, bytes) => writeWith(value, bytes, F.O_TRUNC),
+    append: (value, bytes) => writeWith(value, bytes, F.O_APPEND),
 
     stat: async (value) => {
       const rel = inside(root, value)

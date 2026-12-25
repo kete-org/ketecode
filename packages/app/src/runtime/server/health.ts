@@ -133,7 +133,7 @@ export async function checkServerHealth(
         data:
           (await KeteHandshake.check(client, signal)) === "compatible"
             ? { type: "healthy" as const, version: status.version, hostname: status.hostname }
-            : { type: "incompatible" as const, version: status.version, hostname: status.hostname },
+            : { type: "incompatible" as const },
       }))
       // kete_change end
       .catch((error) => ({ error }))

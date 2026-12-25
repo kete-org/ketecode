@@ -1,13 +1,21 @@
 import { expect } from "bun:test"
 import { Automation } from "@opencode/core/automation"
+import { Config } from "@opencode/core/config" // kete_change
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHost } from "@opencode/core/plugin/host"
 import { PluginPromise } from "@opencode/core/plugin/promise"
+import { Document, Info } from "@opencode/schema/config" // kete_change
 import { Effect } from "effect"
 import { testEffect } from "../lib/effect"
-import { PluginTestLayer } from "./fixture"
+import { makePluginTestLayer } from "./fixture" // kete_change
 
-const it = testEffect(PluginTestLayer)
+// kete_change start: off unless configured (docs/loop.md)
+const it = testEffect(
+  makePluginTestLayer(undefined, undefined, [
+    Config.node.replace(Config.testLayer([new Document({ type: "document", info: new Info({ automations: true }) })])),
+  ]),
+)
+// kete_change end
 
 it.live("Effect plugins can create, list and delete automations", () =>
   Effect.gen(function* () {

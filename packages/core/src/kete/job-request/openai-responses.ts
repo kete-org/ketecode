@@ -45,6 +45,14 @@ function walk(value: unknown, visit: (node: Record<string, unknown>) => string |
   return undefined
 }
 
+/** A replayed function call without `status: "completed"`: the protocol always adds it, it says nothing (only a
+ * finished call is replayed) and the gateway's schema has no such field. Any other status is refused. */
+function replayedCall(item: unknown) {
+  if (!isObject(item) || item["type"] !== "function_call" || item["status"] !== "completed") return item
+  const { status: _, ...call } = item
+  return call
+}
+
 /** Rule 16 (function tools and function `tool_choice` only, no hosted-tool history), the
  * Responses-specific state fields (previous_response_id, background, conversation refused; store
  * forced false), rule 17 (inline content, `data:` URLs only), rule 8 (the output-token limit) and
@@ -94,7 +102,8 @@ export function conform(body: Record<string, unknown>, limits: { readonly maxOut
     typeof existing === "number" && Number.isFinite(existing)
       ? Math.min(existing, limits.maxOutputTokens)
       : limits.maxOutputTokens
-  const next = { ...body, max_output_tokens, store: false }
+  const input = Array.isArray(body["input"]) ? { input: body["input"].map(replayedCall) } : {}
+  const next = { ...body, ...input, max_output_tokens, store: false }
 
   const reason = schemaReason(OpenAIResponsesJobBody, next)
   if (reason !== undefined) return { ok: false, reason }

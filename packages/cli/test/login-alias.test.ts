@@ -1,10 +1,12 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { NodeServices } from "@effect/platform-node"
 import { expect, test } from "bun:test"
 import { Console, Effect, Option, Stdio } from "effect"
 import { Commands, Server } from "../src/commands/commands"
 import { Runtime } from "../src/framework/runtime"
 
-test("login is hidden from root help but has the same help as auth login", async () => {
+// kete_change start: upstream's hidden alias of `auth login` is not kept; `kete login` signs in to the Kete account
+test("login is the account sign-in, listed in root help and separate from auth login", async () => {
   const [root, login, auth] = await Promise.all([
     run(["--help"]),
     run(["login", "--help"]),
@@ -12,27 +14,25 @@ test("login is hidden from root help but has the same help as auth login", async
   ])
 
   expect(root.help).toMatch(/^\s+auth\s/m)
-  expect(root.help).not.toMatch(/^\s+login\s/m)
-  expect(login.help).toContain("opencode login [flags] [<target>]")
-  expect(sections(login.help)).toEqual(sections(auth.help))
+  expect(root.help).toMatch(/^\s+login\s/m)
+  expect(login.help).toContain(`${Brand.cliName} login [flags]`)
+  expect(login.help).not.toContain("<target>")
+  expect(auth.help).toContain(`${Brand.cliName} auth login [flags] [<target>]`)
 })
 
-test("login parses into the same input as auth login", async () => {
+test("auth login parses its target, method, answers and server", async () => {
   const url = "http://127.0.0.1:4096"
   const args = ["openai", "--method", "api", "--answer", "key=value", "--server", url]
-  const [login, auth] = await Promise.all([run(["login", ...args]), run(["auth", "login", ...args])])
+  const auth = await run(["auth", "login", ...args])
   const parsed = {
     input: { target: Option.some("openai"), method: Option.some("api"), answer: ["key=value"] },
     server: Option.some(url),
   }
 
-  expect(login.calls).toEqual([{ command: "login", ...parsed }])
   expect(auth.calls).toEqual([{ command: "auth login", ...parsed }])
 })
 
-function sections(help: string) {
-  return help.slice(help.indexOf("ARGUMENTS"))
-}
+// kete_change end
 
 async function run(args: ReadonlyArray<string>) {
   const pages: string[] = []
@@ -47,7 +47,6 @@ async function run(args: ReadonlyArray<string>) {
     Runtime.run(
       Commands,
       [
-        { spec: Commands.commands.login.spec, load: capture("login") },
         { spec: Commands.commands.auth.commands.login.spec, load: capture("auth login") },
       ],
       { version: "test" },

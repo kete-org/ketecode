@@ -26,6 +26,7 @@ export const flags: KeteLinuxFfi.Flags = {
   O_EXCL: 0x800,
   O_NOCTTY: 0x20000,
   O_TRUNC: 0x400,
+  O_APPEND: 0x8,
   O_NONBLOCK: 0x4,
   O_DIRECTORY: 0x100000,
   O_NOFOLLOW: 0x100,

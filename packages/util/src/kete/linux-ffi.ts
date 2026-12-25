@@ -70,6 +70,7 @@ export interface Flags {
   readonly O_EXCL: number
   readonly O_NOCTTY: number
   readonly O_TRUNC: number
+  readonly O_APPEND: number
   readonly O_NONBLOCK: number
   readonly O_DIRECTORY: number
   readonly O_NOFOLLOW: number
@@ -84,6 +85,7 @@ const common = {
   O_EXCL: 0o200,
   O_NOCTTY: 0o400,
   O_TRUNC: 0o1000,
+  O_APPEND: 0o2000,
   O_NONBLOCK: 0o4000,
   O_CLOEXEC: 0o2000000,
   O_PATH: 0o10000000,

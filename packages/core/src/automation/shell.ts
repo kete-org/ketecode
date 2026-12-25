@@ -87,8 +87,8 @@ export const start = Effect.fnUntraced(function* (
         input.cwd = directory
         input.shell = program
         input.timeout = 0
+      // kete_change start
       }).pipe(
-        // kete_change start
         Effect.andThen(KeteToolEnv.forSession({ ...guard.toolEnv, unattended: true }, owner.id, input.env)),
         Effect.tap((env) => Effect.sync(() => (input.env = env))),
         Effect.andThen(
@@ -106,11 +106,11 @@ export const start = Effect.fnUntraced(function* (
           ),
         ),
         Effect.map((prepared) => void (sandboxed = prepared)),
-        // kete_change end
       ),
-  ).pipe(Effect.onError(() => release)) // kete_change
+  ).pipe(Effect.onError(() => release))
   return shell.result(info).pipe(
     Effect.onInterrupt(() => shell.stop(info.id, "killed").pipe(Effect.ignore)),
-    Effect.ensuring(release), // kete_change
+    Effect.ensuring(release),
   )
+  // kete_change end
 })

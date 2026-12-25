@@ -503,7 +503,7 @@ describe("ChatGPTPlugin", () => {
       yield* addPlugin()
       const adding = yield* authorize()
       expect(adding.searchParams.get("client_id")).toBe("dynamic_agent_client")
-      expect(adding.searchParams.get("agent_name_hint")).toBe("OpenCode")
+      expect(adding.searchParams.get("agent_name_hint")).toBe(Brand.displayName) // kete_change
       expect(adding.searchParams.get("ext_agent_host_id")).toBe(hostID)
       expect(adding.searchParams.has("login_hint")).toBe(false)
 

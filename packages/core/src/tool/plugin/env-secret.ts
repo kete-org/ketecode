@@ -1,5 +1,6 @@
 export * as EnvSecretTool from "./env-secret.js"
 
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { ToolFailure } from "@opencode/ai/effect"
 import type { Context } from "@opencode/plugin/effect/plugin"
 import { Tool } from "@opencode/schema/tool"
@@ -15,7 +16,7 @@ export const name = "request_secret"
 
 export const description = `Request a named environment secret (such as an API key) from the user via a masked, write-only UI prompt.
 Use this tool when a command or task requires an environment variable secret (e.g. ELEVENLABS_API_KEY) that is not currently configured.
-The user enters the secret directly into OpenCode's local secret store; this tool returns only confirmation that it is set and injected into shell commands (outputs are best-effort scrubbed).`
+The user enters the secret directly into ${Brand.displayName}'s local secret store; this tool returns only confirmation that it is set and injected into shell commands (outputs are best-effort scrubbed).` // kete_change
 
 export const Input = Schema.Struct({
   name: EnvSecret.Name.annotate({
@@ -145,7 +146,7 @@ export const Plugin = {
                           {
                             key: "status",
                             title: "Status",
-                            description: `Choose Done once ${input.name} is added in OpenCode Secrets.`,
+                            description: `Choose Done once ${input.name} is added in ${Brand.displayName} Secrets.`, // kete_change
                             type: "string",
                             required: true,
                             custom: false,
@@ -192,7 +193,7 @@ export const Plugin = {
                     )
                     if (!saved) {
                       return yield* new ToolFailure({
-                        message: `${input.name} is still not set. The user has to add it in OpenCode Secrets (the desktop app's Settings › Secrets, or /secret ${input.name} in its composer) before shell commands can use it.`,
+                        message: `${input.name} is still not set. The user has to add it in ${Brand.displayName} Secrets (the desktop app's Settings › Secrets, or /secret ${input.name} in its composer) before shell commands can use it.`, // kete_change
                       })
                     }
 
@@ -214,7 +215,7 @@ export const Plugin = {
 function fallbackMessage(name: EnvSecret.Name, reason: string | undefined) {
   return [
     ...(reason ? [reason] : []),
-    `Add ${name} in OpenCode Secrets: in the desktop app, open Settings › Secrets or type /secret ${name} in the composer. Don't paste the value here.`,
+    `Add ${name} in ${Brand.displayName} Secrets: in the desktop app, open Settings › Secrets or type /secret ${name} in the composer. Don't paste the value here.`, // kete_change
   ].join("\n\n")
 }
 

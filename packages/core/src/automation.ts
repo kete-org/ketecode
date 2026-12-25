@@ -27,6 +27,7 @@ import {
 import { Node, makeGlobalNode } from "@opencode/util/effect/app-node"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { FSUtil } from "@opencode/util/fs-util"
+import { Global } from "@opencode/util/global" // kete_change
 import {
   Action,
   ActionInput,
@@ -252,6 +253,7 @@ const layer = Layer.effect(
     const db = database.db
     const fs = yield* FSUtil.Service
     const sessions = yield* Session.Service
+    const guardContext = yield* Effect.context<Session.Service | Global.Service>() // kete_change: for kete/shell-guard.ts
     const projects = yield* Project.Service
     const locations = yield* LocationServiceMap.Service
     const instances = yield* Instance.Service
@@ -514,7 +516,7 @@ const layer = Layer.effect(
 
       const admitted = yield* Deferred.make<void, FileSystem.DirectoryNotFoundError>()
       yield* Effect.gen(function* () {
-        const started = yield* AutomationShell.start(owner, action, row.directory).pipe(Effect.result)
+        const started = yield* AutomationShell.start(owner, action, row.directory).pipe(Effect.provideContext(guardContext), Effect.result) // kete_change: guardContext
 
         // Advance on launch, so the next timer slot or event can start before this command exits.
         yield* settle(
@@ -1390,5 +1392,6 @@ export const node: LayerNode.Provider<Service, never, typeof Node.tags.values.gl
     Project.node,
     LocationServiceMap.node,
     Instance.node,
+    Global.node, // kete_change
   ],
 })

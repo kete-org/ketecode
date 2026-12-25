@@ -294,11 +294,13 @@ export const Plugin = {
                 ].join("\n"),
                 metadata: { files },
               }
+              // kete_change start: the file opened is the file checked
             }).pipe(
               fileMutation.withLock(lockTargets),
               Effect.mapError(toolFailure("Unable to apply patch")),
-              KeteVerifiedOpen.scoped, // kete_change: the file opened is the file checked
+              KeteVerifiedOpen.scoped,
             )
+            // kete_change end
           },
         }),
       )

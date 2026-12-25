@@ -109,7 +109,7 @@ describe("PluginInternal flags", () => {
       expect(registered).toContain("opencode_artifact_create")
       expect(registered).toContain("shell")
       expect(registered).toContain("opencode_session_interrupt")
-      expect(registered).not.toContain(TodoTool.name)
+      expect(registered).toContain(TodoTool.name) // kete_change: Kete Code always has its own (kete/todo.ts)
       expect(direct).not.toContain("shell")
     }).pipe(Effect.provideService(Flag.Overrides, undefined)),
   )

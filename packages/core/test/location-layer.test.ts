@@ -506,7 +506,9 @@ describe("LocationServiceMap", () => {
             "edit",
             "glob",
             "grep",
+            "memory", // kete_change: kete/auto-memory.ts
             "patch",
+            "present_plan", // kete_change: kete/plan-approval.ts
             "question",
             "read",
             "shell",
@@ -527,7 +529,9 @@ describe("LocationServiceMap", () => {
             "edit",
             "glob",
             "grep",
+            "memory", // kete_change: kete/auto-memory.ts
             "patch",
+            "present_plan", // kete_change: kete/plan-approval.ts
             "question",
             "read",
             "shell",

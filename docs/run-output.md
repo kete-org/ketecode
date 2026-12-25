@@ -22,6 +22,7 @@ ones can be added.
 | `reasoning` | finished thinking, with `--thinking` | `part.text` |
 | `tool_use` | a tool call finished or failed | `part.tool`, `part.state` |
 | `error` | the run hit an error | `error.message` |
+| `background_wait` | the answer is done and the run waits for background jobs it started (subagents, commands) | `jobs`: `id`, `kind`, `title` |
 | `text_delta`, `reasoning_delta` | `stream-json` only: text as it is written | `delta`; ends with the next `text` (or `reasoning`) line that has the same `part.messageID` |
 | `result` | `stream-json` only: the last line | below |
 

@@ -163,6 +163,7 @@ export const httpError = (input: {
     })
 
   const source = rootCause(input.error)
+  if (source instanceof AIError) return source // kete_change: a request the client itself refused (core/src/kete/job-request.ts) isn't a transport failure
   const native = nativeTransportFailure(source)
   const code = native?.code
   const detail =

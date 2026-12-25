@@ -266,7 +266,7 @@ export const subtaskCheck = Effect.gen(function* () {
         ),
       )
     const agent = yield* agents.resolve(parent.agent)
-    const rules = agent === undefined ? [] : Permission.merge(agent.permissions, parent.permissions ?? [])
+    const rules = agent === undefined ? [] : [...agent.permissions, ...(parent.permissions ?? [])]
     if (agent === undefined || Permission.evaluate("subagent", agentID, rules).effect === "deny")
       return yield* Effect.fail(new Error(`This session's agent may not start ${agentID} as a subagent.`))
   })

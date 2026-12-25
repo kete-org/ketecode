@@ -1,6 +1,7 @@
 export * as Environments from "./environments.js"
 
 import type { Availability } from "@opencode/schema/environment"
+import { KeteJobMode } from "@opencode/util/kete/job-mode" // kete_change
 import { CrossSpawnSpawner } from "@opencode/util/cross-spawn-spawner"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { Context, Effect, Layer } from "effect"
@@ -42,7 +43,8 @@ const layer = Layer.effect(
     const spawner = yield* ChildProcessSpawner
     const machines = yield* Machines.Service
     const workspaces = yield* Workspace.Service
-    const local = host.available ? Environment.local(spawner) : Environment.bare(spawner)
+    // kete_change: a job reaches this computer's files only through its own confined Environment (kete/job-files.ts)
+    const local = host.available && !KeteJobMode.enabled() ? Environment.local(spawner) : Environment.bare(spawner) // kete_change
 
     // Workspace.connect builds a lazy per-operation driver without waking or provisioning here.
     const sandbox = (id: Workspace.ID) =>

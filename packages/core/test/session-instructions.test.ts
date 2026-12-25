@@ -95,6 +95,7 @@ const testLayer = AppNodeBuilder.build(
     Permission.node.replace(permission),
     Config.node.replace(config),
     Image.node.replace(imageLayer),
+    InstructionDiscovery.node.replace(InstructionDiscovery.configured({ claude: true })), // kete_change: off by default in Kete Code
     Flag.node.replace(Flag.testLayer([], { overrides: "machines" })),
   ],
 )
@@ -739,6 +740,7 @@ describe("SessionInstructions", () => {
               Permission.node.replace(permission),
               Config.node.replace(config),
               Image.node.replace(imageLayer),
+              InstructionDiscovery.node.replace(InstructionDiscovery.configured({ claude: true })), // kete_change: off by default in Kete Code
             ],
           )
 
@@ -802,6 +804,7 @@ describe("SessionInstructions", () => {
           Permission.node.replace(permission),
           Config.node.replace(config),
           Image.node.replace(imageLayer),
+          InstructionDiscovery.node.replace(InstructionDiscovery.configured({ claude: true })), // kete_change: off by default in Kete Code
         ],
       )
       return Effect.gen(function* () {

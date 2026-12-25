@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import fs from "node:fs/promises"
 import path from "node:path"
 import { expect } from "bun:test"
@@ -17,7 +18,7 @@ it.live("lists configured skills and reads their files", () =>
       ),
     )
     yield* Effect.promise(() =>
-      fs.writeFile(path.join(tmp.path, "opencode.json"), JSON.stringify({ skills: [path.join(tmp.path, "skills")] })),
+      fs.writeFile(path.join(tmp.path, Brand.configFiles[0]), JSON.stringify({ skills: [path.join(tmp.path, "skills")] })), // kete_change
     )
     const server = yield* serveRoutes({
       database: { path: ":memory:" },

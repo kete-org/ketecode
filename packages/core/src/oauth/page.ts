@@ -63,7 +63,7 @@ export function cancelled(options?: CallbackPageOptions) {
     body: renderCard({
       status: "cancelled",
       headline: "Authorization cancelled",
-      message: provider ? `You didn't connect OpenCode to ${escapeHtml(provider)}.` : "OpenCode wasn't connected.",
+      message: provider ? `You didn't connect ${Brand.displayName} to ${escapeHtml(provider)}.` : `${Brand.displayName} wasn't connected.`, // kete_change
       footnote: "You can close this window.",
     }),
   })

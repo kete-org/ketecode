@@ -17,8 +17,10 @@ run-name: "${{ format('release {0}{1}', inputs.bump, inputs.version) }}"
 on:
   push:
     branches: [beta]
-  schedule:
-    - cron: "17 */6 * * *"
+  # kete_change start: never on a schedule in Kete Code (docs/upstream-sync.md)
+#  schedule:
+#    - cron: "17 */6 * * *"
+  # kete_change end
   workflow_dispatch:
     inputs:
       bump:

@@ -159,7 +159,7 @@ test("removing theme or theme.name from config reverts to opencode", async () =>
       delete draft.theme?.name
     })
     await app.renderOnce()
-    expect(themes.selected).toBe("opencode")
+    expect(themes.selected).toBe("kete") // kete_change
     expect(themes.mode()).toBe("light")
     expect(theme.background.base.equals(opencodeLight)).toBeTrue()
 
@@ -175,7 +175,7 @@ test("removing theme or theme.name from config reverts to opencode", async () =>
       delete draft.theme
     })
     await app.renderOnce()
-    expect(themes.selected).toBe("opencode")
+    expect(themes.selected).toBe("kete") // kete_change
     expect(theme.background.base.equals(opencodeLight)).toBeTrue()
   } finally {
     app.renderer.destroy()

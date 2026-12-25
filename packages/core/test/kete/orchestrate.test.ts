@@ -420,7 +420,7 @@ describe("orchestrate: install", () => {
     })
     return { ctx, tools, hooks }
   }
-  const environment = Environment.Service.of({ files: files().impl as any, spawner: undefined as any })
+  const environment = Environment.Service.of({ files: files().impl as any, spawner: undefined as any } as any)
   const install = (ctx: Plugin.Context, orchestration?: any) =>
     Effect.runPromise(
       Effect.scoped(KeteOrchestrate.install(ctx, { orchestration, env: {} })).pipe(

@@ -348,6 +348,9 @@ export function usePromptHistory(currentDraft = emptyPrompt) {
       return restored
     },
     reset,
+    get entries(): readonly PromptInfo[] { // kete_change: read-only, for prompt history search
+      return history.entries // kete_change
+    }, // kete_change
     loaded: history.loaded,
     append(item: PromptInfo) {
       reset()

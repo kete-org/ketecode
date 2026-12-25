@@ -247,7 +247,7 @@ const finished = Effect.fnUntraced(function* (shell: Shell.Interface, info: Shel
 // kete_change start: the local OS sandbox of one command (kete/sandbox.ts): a line in its result when it failed there,
 // and the cleanup once it has ended
 interface KeteCommand {
-  readonly explain: (output: Output) => Output
+  readonly explain: <O extends Output>(output: O) => O
   readonly release: Effect.Effect<void>
 }
 // kete_change end
@@ -433,7 +433,7 @@ export const Plugin = {
             ...request,
             ...(request.action === name
               ? {
-                  save: request.resources.every((resource) => KeteShellRisk.saveable(resource)) ? request.save : [],
+                  save: request.save && (request.resources.every((resource) => KeteShellRisk.saveable(resource)) ? request.save : []),
                   metadata: Object.assign(keteMetadata, "metadata" in request ? request.metadata : undefined),
                 }
               : {}),
@@ -634,6 +634,7 @@ export const Plugin = {
                             metadata: { command: invocation.command, ...(reason ? { reason } : {}) },
                             ...Permission.invocation(context),
                           }),
+                          target.environment.local,
                         )
                         return prepared
                       }),
@@ -691,10 +692,12 @@ export const Plugin = {
               timeoutBackgrounds,
             }
             return data
+            // kete_change start
           }).pipe(
             Effect.onError(() => (listener ? Fiber.interrupt(listener) : Effect.void)),
-            Effect.onError(() => kete.release), // kete_change
+            Effect.onError(() => kete.release),
           )
+          // kete_change end
         }),
       ).pipe(
         Effect.annotateSpans({

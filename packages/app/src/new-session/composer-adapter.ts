@@ -12,6 +12,7 @@ import { useData, useServer } from "@/runtime/server/current"
 import { useServerSDK } from "@/runtime/server/client"
 import { useTabs } from "@/shell/tabs/tabs"
 import { createWorktree } from "@/workspaces/create"
+import { useWorkspaceLocation } from "@/workspaces/location" // kete_change
 import { showToast } from "@/shell/notifications/toast"
 import type { DraftMcpControls } from "./mcp"
 import { KeteModeDraft } from "@/kete/mode" // kete_change
@@ -94,6 +95,7 @@ export function createNewSessionComposerAdapter(props: {
   const serverSDK = useServerSDK()
   const tabs = useTabs()
   const language = useLanguage()
+  const location = useWorkspaceLocation() // kete_change
   const model = createComposerModelSelection({ agent: () => local.agent.current() })
   const controls = createComposerControls({ model })
 
@@ -114,7 +116,7 @@ export function createNewSessionComposerAdapter(props: {
       const kete = KeteModeSwitch.createFields({
         agent: selection.agent,
         metadata: KeteModeDraft.metadata(props.draftID),
-        mode: KeteModeSwitch.chosen(server.key, currentDirectory),
+        mode: KeteModeSwitch.chosen(server.key, location().directory),
       })
       // kete_change end
 

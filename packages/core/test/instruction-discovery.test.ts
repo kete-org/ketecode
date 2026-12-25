@@ -60,7 +60,7 @@ const instructionLayer = (input: {
           InstructionDiscovery.configured({
             project: input.project,
             global: input.global,
-            claude: input.claude,
+            claude: input.claude ?? true, // kete_change: off by default in Kete Code (kete/memory-files.ts reads CLAUDE.md)
           }),
         ),
         Global.node.replace(

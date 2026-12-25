@@ -66,9 +66,8 @@ export function ProviderModelSections<T extends ModelItem>(props: {
   })
 
   const name = (section: Section, group: ModelGroup<T>) =>
-    section.free
-      ? language.t("provider.connect.opencode.freeName")
-      : groupTitle(group.items[0].provider, group.items[0].provider.name) // kete_change: "Local · Ollama"
+    // kete_change: "Local · Ollama"
+    section.free ? language.t("provider.connect.opencode.freeName") : groupTitle(group.items[0].provider, group.items[0].provider.name) // kete_change
 
   function Header(input: { id: string; icon: JSX.Element; title: JSX.Element; action?: JSX.Element }) {
     return (

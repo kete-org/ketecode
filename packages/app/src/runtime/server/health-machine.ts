@@ -8,6 +8,7 @@ export const SERVER_HEALTH_POLL_MS = 10_000
 export type ServerProbeResult =
   | { readonly type: "healthy"; readonly version?: string; readonly hostname?: string }
   | { readonly type: "unauthorized" }
+  | { readonly type: "incompatible" } // kete_change: the server speaks another protocol (kete/handshake.ts)
   | { readonly type: "unreachable" }
 
 /**

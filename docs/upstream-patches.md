@@ -2023,14 +2023,62 @@ The totals and the `result` line are Kete-owned (`cli/src/kete/run-stream.ts`); 
 
 ## `/loop` (feature/loop-command)
 
-`core/src/kete/loop.ts` adds `/loop [interval] <task>` and `/loop stop` on upstream's schedule engine
-(`core/src/schedule.ts`).
+`core/src/kete/loop.ts` adds `/loop [interval] <task>` and `/loop stop` on upstream's automations
+(`core/src/automation.ts`; the schedule engine before v2.5.1).
 
 | File | Change | Why no seam |
 | --- | --- | --- |
 | `core/src/plugin/internal.ts` | Import; `KeteLoop.Plugin` in the list | internal plugin list |
-| `core/src/schedule.ts` | `step` marks a schedule done, without firing, more than a minute after `ends_at` (not for `until` checks) | a loop started before the computer was shut down ran once more, days later, with the session's permissions |
-| `core/test/schedule.test.ts` | One test for it | next to the engine's other `ends` tests |
 
-**Sync checklist:** if upstream adds its own `/loop`, compare and drop ours; if `experimental.schedules` becomes the
-default, drop the hint about the flag.
+The `ends_at` patch to `schedule.ts` was dropped in the v2.5.1 sync with the file.
+
+**Sync checklist:** if upstream adds its own `/loop`, compare and drop ours; if Kete turns `automations` on by
+default, drop the hint about the setting.
+
+## Upstream v2.5.1 sync (upstream/v2.5.1)
+
+Not v2.6: v2.6.0 replaces the Electron desktop and web app with Rust, and Kete's desktop app and Work mode are built on
+them. Moving past v2.5.x is its own decision.
+
+Patches that changed shape in the v2.2.5 → v2.5.1 sync, beyond the rows updated above.
+
+| File | Change | Why |
+| --- | --- | --- |
+| `schema/src/config.ts` (`automations`), `core/src/config/normalize.ts` | Automations are off unless configured; the old `experimental.automations`/`schedules` still turn them on | upstream turned unattended runs on by default |
+| `core/src/automation.ts`, `core/src/automation/shell.ts` | An automation's command goes through `core/src/kete/shell-guard.ts` (credentials stripped, OS sandbox; nobody to ask, so what needs approval is refused) | upstream starts it directly, around the shell tool's guards |
+| `core/src/tool/plugin/shell.ts` | The same guard; a command on another machine is passed as not local, so it counts as unsandboxed; a job never leaves commands with the daemon | v2.5 runs commands on paired machines and hands running ones to a daemon |
+| `core/src/shell.ts` | No shell daemon in job mode | a job's commands run only through its isolated runner |
+| `core/src/environments.ts` | In job mode the server's own environment is bare | tools can now pick an environment by id, which would go around the confined one |
+| `core/src/config/plugin/instruction.ts` | In a job the walk for instruction files stops at the project root, and files outside the working tree are read from the host | upstream reads them through the environment, which refuses paths outside the tree, so jobs failed |
+| `core/src/plugin/provider/claude-agent/index.ts` | Does nothing in job mode | its SDK starts `claude` outside Kete's spawn seam |
+| `ai/src/route/executor-service.ts` | An `AIError` from the client is passed on as it is | the job request filter now wraps `AIHttpClient`; its refusals are not transport failures |
+| `core/src/instruction-discovery.ts`, `core/src/session/instructions.ts` | Upstream's `CLAUDE.md` reading defaults off; `load` loads the files `kete/memory-files.ts` picked | Kete reads them itself, with its setting and import rules |
+| `core/src/tool/plugin/{edit,patch,read}.ts` | `KeteVerifiedOpen` on upstream's machine-aware file access | both kept |
+| `core/src/kete/subagents.ts`, `core/src/kete/worktrees.ts` | Follow upstream's subagents, which always run in the background and report when they settle; `kete.subagents.worktree: "background"` covers every editing subagent except a workflow's steps | upstream removed the foreground mode |
+| `server/src/handlers/rpc.ts` | Kete's RPCs wait for plugin activation | upstream stopped waiting; a client asks for the handshake first |
+| `cli/src/index.ts`, `cli/src/commands/commands.ts` | Upstream's hidden `login` alias is not kept | `kete login` signs in to the Kete account |
+| `app/src/runtime/server/health{,-machine}.ts` | An `incompatible` state | the protocol handshake, on upstream's new state machine |
+| `app/src/shell/shell.tsx` | Upstream's tips are off | they advertise OpenCode's other products and look up which apps are installed |
+| `gui-plugins/src/updater/main.ts`, `desktop/electron-builder.config.ts` | No update feed | Kete has none yet |
+| `util/src/kete/folder-trust.ts`, `core/src/kete/folder-trust.ts` | `identities` and the `experimental` settings that reach past the project wait for trust | an identity can run a command; flags can now be set from a project's config |
+| `core/src/plugin/host.ts`, `core/src/push/watcher.ts`, `core/src/codemode/tool.ts`, `core/src/mcp/{client,index}.ts`, `core/src/oauth/page.ts`, `core/src/machine/driver.ts`, `core/src/plugin/provider/litellm.ts`, `core/src/tool/plugin/env-secret.ts`, `cli/src/commands/handlers/machine/common.ts`, `server/src/{routes,handlers/persistent-pty}.ts` | New upstream strings through `Brand` | the leak check |
+| `.github/workflows/{check-cli-rs,check-docs,deploy-site,release-cli-rs,triage-close-linked,triage-slop}.yml`, `release.yml`'s schedule | Manual only; the original `on:` kept as a comment. Disable the new files after merging | new upstream workflows start enabled once on `main` |
+
+Upstream's `edit`, `write` and `patch` results are plain text now and `shell`'s output has `exitCode`, so Kete reads the
+files a call names from its input (`core/src/kete/touched-files.ts`: audit log, stale-write guard, language servers) and a
+command's exit code from the result's metadata. `core/test/kete/tool-results.test.ts` checks this against the real tools.
+
+Kept as upstream has it, to know about:
+
+- Plugins named by a range, `@latest` or a Git branch update themselves once a day (upstream #64764, #65052). Folder trust
+  covers the name, not each new version.
+- Code Mode's `Bun.file`/`Bun.write` and the machine and video tools don't go through `KeteVerifiedOpen`; they have
+  upstream's permission checks only.
+- `mcp/oauth.ts` still identifies the client with OpenCode's metadata URL (as before the sync).
+
+`core/test/boot-work.test.ts` wrote `opencode.json`, which Kete doesn't read, so it had never counted anything; now it does,
+and it showed `kete/local-models.ts` copying every model on each rebuild (it reads the one in use now).
+
+**Sync checklist:** a new way to start a program or read a file (environment, daemon, automation, plugin SDK) needs a row in
+`core/test/kete/job-{fs,spawn}-sites.test.ts` and, for commands, `kete/shell-guard.ts`; compare new `experimental` flags with
+`EXPERIMENTAL_GUARDED` in `util/src/kete/folder-trust.ts`.

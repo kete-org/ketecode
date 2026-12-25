@@ -385,11 +385,13 @@ export const Plugin = {
                 output: `Edited ${result.resource} (${replacements} replacement${replacements === 1 ? "" : "s"})`,
                 metadata: { files: [diff] },
               }
+              // kete_change start: the file opened is the file checked
             }).pipe(
               fileMutation.withLock([input.path]),
               Effect.mapError(toolFailure(`Unable to edit ${input.path}`)),
-              KeteVerifiedOpen.scoped, // kete_change: the file opened is the file checked
+              KeteVerifiedOpen.scoped,
             )
+            // kete_change end
           },
         }),
       )

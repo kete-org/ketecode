@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { describe, expect } from "bun:test"
 import path from "path"
 import { sql } from "drizzle-orm"
@@ -76,6 +77,7 @@ const pluginSupervisor = makeLocationNode({
     PluginHooks.node,
     Session.node,
     Shell.node,
+    Global.node, // kete_change: the shell tool's sandbox (kete/shell-guard.ts)
     RipgrepBinary.node,
     ShellSelect.node,
     Bus.node,
@@ -261,7 +263,7 @@ type HarnessInput = {
 const setup = Effect.fnUntraced(function* (input?: HarnessInput) {
   const dir = yield* tmpdirScoped()
   if (input?.config)
-    yield* Effect.promise(() => Bun.write(path.join(dir.path, "opencode.json"), JSON.stringify(input.config)))
+    yield* Effect.promise(() => Bun.write(path.join(dir.path, Brand.configFiles[0]), JSON.stringify(input.config))) // kete_change
   const location = Location.Ref.make({ directory: AbsolutePath.make(dir.path) })
   const global = yield* Layer.buildWithScope(tempGlobalLayer, yield* Effect.scope)
   const llmContext = yield* Layer.buildWithScope(llmLayer, yield* Effect.scope)
@@ -952,7 +954,12 @@ describe("subagent idle reports end to end", () => {
         expect(yield* h.jobs.pendingBackground).toEqual([])
         expect(yield* h.jobs.get(childID)).toBeUndefined()
         expect(yield* h.database.db.select().from(JobTable).all().pipe(Effect.orDie)).toEqual([])
-        const reports = yield* deliveredReports(h, h.parent.id)
+        // kete_change start: a stopped subagent's report waits in the inbox and doesn't restart the parent (kete/subagents.ts)
+        expect(yield* deliveredReports(h, h.parent.id)).toEqual([])
+        const reports = (yield* h.sessions.inbox(h.parent.id)).flatMap((item) =>
+          item.type === "synthetic" ? [item.payload] : [],
+        )
+        // kete_change end
         expect(reports).toHaveLength(1)
         expect(reports[0]!.metadata).toMatchObject({ source: "subagent", childID, state: "cancelled" })
         expect(errors).toEqual([])

@@ -121,7 +121,7 @@ export const layer = Layer.effect(
 
       const selection = yield* context.select(id).pipe(Effect.catchTag("Session.AgentNotFoundError", () => Effect.succeed(undefined)))
       if (!selection) return refused("The session's agent wasn't found.")
-      const model = yield* context.resolveModel(selection.session).pipe(Effect.orElseSucceed(() => undefined))
+      const model = yield* context.resolveModel(selection.session, { kind: "primary", agent: selection.agent.id }).pipe(Effect.orElseSucceed(() => undefined))
       const boundary = model?.ref ?? "latest"
 
       const history = yield* SessionHistory.preview(db, id, selection.instructions, boundary).pipe(
@@ -173,7 +173,7 @@ export const layer = Layer.effect(
         }
         if (source.key === "core/codemode") {
           const summary = decodeSummary(value)
-          const detail = summary._tag === "Some" ? ` (${summary.value.total} tools, ${summary.value.shown} listed)` : ""
+          const detail = summary._tag === "Some" ? ` (${summary.value.total} tools, ${summary.value.namespaces.reduce((sum, namespace) => sum + namespace.entries.length, 0)} listed)` : ""
           add(category, item(`tool catalog${detail}`, text.length))
           continue
         }
@@ -209,9 +209,9 @@ export const layer = Layer.effect(
       // MCP tools that a denied `execute` (Code Mode) keeps out of the request.
       let hiddenMcp: KeteContextRpc.Breakdown["hiddenMcp"]
       if (selection.tools.codeModeCatalog === undefined) {
-        const permissions = Permission.merge(selection.agent.info.permissions, selection.session.permissions ?? [])
+        const permissions = [...selection.agent.info.permissions, ...(selection.session.permissions ?? [])]
         // Allow `execute` last (the last matching rule wins); every other rule still applies.
-        const snapshot = yield* registry.snapshot([...permissions, { action: "execute", resource: "*", effect: "allow" }])
+        const snapshot = yield* registry.snapshot(Permission.Policy.fromRules([...permissions, { action: "execute", resource: "*", effect: "allow" }]))
         const count = snapshot.codeModeCatalog ? CodeModeCatalog.summarize(snapshot.codeModeCatalog).total : 0
         if (count > 0) hiddenMcp = { count, reason: "a permission rule denies `execute` (Code Mode), so MCP tools are not sent" }
       }

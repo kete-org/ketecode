@@ -124,6 +124,17 @@ describe("operations", () => {
     expect((await ops.write("pipe", new TextEncoder().encode("x"))).kind).toBe("failed")
   })
 
+  test("append adds to a file or creates it, and refuses a final or middle symlink", async () => {
+    const { ops, fake } = setup()
+    const bytes = (value: string) => new TextEncoder().encode(value)
+    expect(await ops.append("new/log.txt", bytes("a"))).toEqual({ kind: "ok", value: undefined })
+    expect(await ops.append("new/log.txt", bytes("b"))).toEqual({ kind: "ok", value: undefined })
+    expect(fake.tree.text("new/log.txt")).toBe("ab")
+    expect(await ops.append("passwd", bytes("x"))).toEqual({ kind: "refused" })
+    expect(await ops.append("linkdir/x", bytes("x"))).toEqual({ kind: "refused" })
+    expect(await ops.append("../outside", bytes("x"))).toEqual({ kind: "refused" })
+  })
+
   test("stat has lstat semantics for a final link, refuses a middle one", async () => {
     const { ops } = setup()
     expect(await ops.stat("passwd")).toEqual({ kind: "ok", value: { type: "symlink", size: 0, mtimeMs: 3 } })

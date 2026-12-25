@@ -83,6 +83,7 @@ const enabledEntries = [
     type: "document",
     info: new Info({
       timezone: "America/New_York",
+      automations: true, // kete_change: off unless configured (docs/loop.md)
     }),
   }),
 ]

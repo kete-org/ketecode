@@ -31,7 +31,7 @@ export const Plugin = define({
     const commandShell = yield* KeteCommandShell.make() // kete_change: interpolations run like the shell tool's commands (kete/command-shell.ts)
     const loadEntry = Effect.fnUntraced(function* (entry: Entry) {
       const from = yield* commandShell.originOf(entry) // kete_change: a project's commands can't run shell until the folder is trusted
-      if (entry.type === "document") return [{ commands: entry.info.commands, from }] // kete_change
+      if (entry.type === "document") return [{ commands: entry.info.commands, from, files: undefined }] // kete_change
       if (entry.type !== "directory") return []
       const commands = yield* loadDirectory(fs, entry.path)
       // kete_change start: each command's file, for the trust check before its shell runs

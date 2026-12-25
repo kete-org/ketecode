@@ -4,24 +4,26 @@ name: check-cli-rs
 # the client. Its tests and check:drift also compare it with the TypeScript packages below, so a dev push that changes
 # one runs it too: a TypeScript change that breaks the client shows on dev, not on other teams' pull requests.
 on:
-  pull_request:
-    paths:
-      - packages/cli-rs/**
-      - .github/workflows/check-cli-rs.yml
-  push:
-    branches: [dev]
-    paths:
-      - packages/cli-rs/**
-      - packages/cli/src/**
-      - packages/client/**
-      - packages/plugin/**
-      - packages/protocol/**
-      - packages/schema/**
-      - packages/theme/**
-      - packages/tui/**
-      - packages/util/**
-      - bun.lock
-      - .github/workflows/check-cli-rs.yml
+  # kete_change start: only by hand in Kete Code (upstream workflows stay disabled; docs/upstream-sync.md)
+#  pull_request:
+#    paths:
+#      - packages/cli-rs/**
+#      - .github/workflows/check-cli-rs.yml
+#  push:
+#    branches: [dev]
+#    paths:
+#      - packages/cli-rs/**
+#      - packages/cli/src/**
+#      - packages/client/**
+#      - packages/plugin/**
+#      - packages/protocol/**
+#      - packages/schema/**
+#      - packages/theme/**
+#      - packages/tui/**
+#      - packages/util/**
+#      - bun.lock
+#      - .github/workflows/check-cli-rs.yml
+  # kete_change end
   workflow_dispatch:
 
 permissions:

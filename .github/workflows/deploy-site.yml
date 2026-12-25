@@ -13,10 +13,12 @@ name: deploy-site
 #   refuses an artifact whose config is not the pinned target in
 #   .github/release/targets/site/<stage>/.
 on:
-  push:
-    branches:
-      - dev
-      - production
+  # kete_change start: only by hand in Kete Code (upstream workflows stay disabled; docs/upstream-sync.md)
+#  push:
+#    branches:
+#      - dev
+#      - production
+  # kete_change end
   workflow_dispatch:
 
 concurrency:

@@ -1,4 +1,3 @@
-import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { existsSync } from "node:fs"
 import fs from "node:fs/promises"
 import os from "node:os"

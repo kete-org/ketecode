@@ -79,7 +79,6 @@ const allowlist: Readonly<Record<string, { readonly category: Category; readonly
   "packages/core/src/shell.ts": { category: "seam", reason: "shell tool commands" },
   "packages/core/src/mcp/stdio.ts": { category: "seam", reason: "MCP stdio servers" },
   // Upstream v2.2.5 sync
-  "packages/core/src/schedule/check.ts": { category: "seam", reason: "a scheduled task's condition command, through Environment.spawner (experimental.schedules, off by default)" },
   "packages/cli/src/services/port-owner.ts": { category: "client-only", reason: "the CLI names the process holding the service port (lsof/netstat) in an error; never inside a job" },
   "packages/core/src/kete/hooks/run.ts": { category: "seam", reason: "config hooks (the plugin also does nothing in job mode)" },
   "packages/core/src/kete/lsp.ts": { category: "seam", reason: "language servers (the plugin also does nothing in job mode)" },
@@ -102,18 +101,28 @@ const allowlist: Readonly<Record<string, { readonly category: Category; readonly
   "packages/core/src/integration.ts": { category: "seam", reason: "integration auth command" },
   "packages/core/src/kete/command-shell.ts": { category: "seam", reason: "command template shell interpolations, via AppProcess (permission check and OS sandbox)" },
   "packages/core/src/plugin/provider/azure.ts": { category: "seam", reason: "az CLI token (and only the kete provider is usable, D4)" },
-  "packages/core/src/workspace.ts": { category: "seam", reason: "remote workspace provider connection; no workspace providers load in job mode" },
+
+  // Upstream v2.5.1 sync
+  "packages/core/src/identity.ts": { category: "seam", reason: "a configured identity's token command, through AppProcess" },
+  "packages/core/src/mcp/pool.ts": { category: "seam", reason: "pooled MCP stdio servers, through ChildProcessSpawner" },
+  "packages/core/src/environments.ts": {
+    category: "seam",
+    reason: "environments by id; this computer's has no execution plane or files in job mode, and its spawner is the stub",
+  },
+  "packages/core/src/machine/driver.ts": { category: "implementation", reason: "a paired machine's spawner, over its connection; starts nothing on this computer" },
+  "packages/core/src/location-services.ts": { category: "implementation", reason: "generic location graph compiler; no spawner reference" },
+  "packages/util/src/observability.ts": { category: "implementation", reason: "compiles only the platform FileSystem; no spawner reference" },
 
   // implementation: glue around the seam that doesn't itself spawn, or is upstream's own
   // always-refusing spawner for a location with no execution plane.
   "packages/core/src/environment/driver.ts": { category: "implementation", reason: "Driver type, parameterized by the spawner service type" },
-  "packages/core/src/environment/environment.ts": { category: "implementation", reason: "defines Environment.spawner from ChildProcessSpawner" },
+  "packages/core/src/environment/index.ts": { category: "implementation", reason: "defines Environment.spawner from ChildProcessSpawner" },
   "packages/core/src/environment/local.ts": { category: "implementation", reason: "local Driver factory, parameterized by the spawner service type" },
   "packages/core/src/kete/job-files.ts": {
     category: "implementation",
     reason: "job mode's openat2 Environment driver; passes the (tool-runner) ChildProcessSpawner through unchanged",
   },
-  "packages/core/src/environment/unavailable.ts": {
+  "packages/core/src/environment/host.ts": {
     category: "implementation",
     reason: "upstream's own always-refusing spawner for a location with no execution plane; not job-mode specific",
   },

@@ -101,7 +101,7 @@ export const layer = (options?: Options) =>
       return Service.of({
         project: options?.project !== false,
         global: options?.global !== false,
-        claude: options?.claude !== false,
+        claude: options?.claude === true, // kete_change: kete/memory-files.ts reads CLAUDE.md, with its `kete.memory.claudeMd` setting and import rules
         transform: state.transform,
         reload: state.reload,
         list,

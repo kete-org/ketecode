@@ -121,8 +121,8 @@ export interface Deps {
   readonly folders?: (sessionID: SessionSchema.ID) => Effect.Effect<ReadonlyArray<string>>
 }
 
-export interface Ask {
-  (input: { readonly action: string; readonly reason?: KeteSandboxActions.Reason }): Effect.Effect<void, unknown>
+export interface Ask<E> {
+  (input: { readonly action: string; readonly reason?: KeteSandboxActions.Reason }): Effect.Effect<void, E>
 }
 
 export interface Prepared {
@@ -187,11 +187,14 @@ export function make(deps: Deps) {
     return existing
   }
 
-  const prepare = Effect.fnUntraced(function* (
+  const prepare = Effect.fnUntraced(function* <E>(
     invocation: { readonly cwd: string; env: Record<string, string | undefined> },
     sessionID: string,
     request: Request | undefined,
-    ask: Ask,
+    ask: Ask<E>,
+    /** Whether the command runs on this computer. This sandbox can't hold one that runs elsewhere (a paired machine, a
+     * workspace), so there it counts as unavailable: refused when required and for a Work session. */
+    local = true,
   ) {
     // kete_change start: a job host runs commands without this sandbox, so a Work session's command can't run there
     if (KeteJobMode.enabled(env) && KeteSandboxActions.work(approvals.get(invocation)))
@@ -206,8 +209,11 @@ export function make(deps: Deps) {
     })
 
     if (settings.mode === "off") return yield* unsandboxed("disabled", `turned off (${settings.modeSource})`)
-    const available = yield* availability
+    const available = local
+      ? yield* availability
+      : { available: false as const, reason: "the command runs on another machine, outside this computer's sandbox" }
     if (!available.available) {
+      if (KeteSandboxActions.work(approvals.get(invocation)) && !local) return yield* new RefusedError({ message: workRefusal })
       if (settings.mode === "required")
         return yield* new RefusedError({
           message: `Kete Code's OS sandbox is required (${settings.invalid !== undefined ? `${KeteSandboxSettings.publicName} is "${settings.invalid}", which isn't off, auto or required` : settings.modeSource}) but not available: ${available.reason}.`,

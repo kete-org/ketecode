@@ -1,3 +1,4 @@
+import { Brand } from "@opencode/util/kete/brand" // kete_change
 import { afterAll, describe, expect } from "bun:test"
 import fs from "fs/promises"
 import path from "path"
@@ -30,7 +31,7 @@ afterAll(() => temp[Symbol.asyncDispose]())
 // A release channel keeps project_overlay off by default, so global config turns it on for every test here.
 await fs.mkdir(path.join(temp.path, "config"), { recursive: true })
 await fs.writeFile(
-  path.join(temp.path, "config", "opencode.json"),
+  path.join(temp.path, "config", Brand.configFiles[0]), // kete_change
   JSON.stringify({ experimental: { project_overlay: true } }),
 )
 // One Global for the app and every instance, so the test writes where the instances read.
@@ -133,17 +134,17 @@ describe("project overlay config directory", () => {
       const repo = yield* tmpdirScoped()
       const other = yield* tmpdirScoped()
       const root = yield* overlay(repo.path)
-      yield* write(path.join(repo.path, ".opencode", "skills", "shared", "SKILL.md"), skill("shared", "from repo"))
-      yield* write(path.join(repo.path, ".opencode", "agents", "reviewer.md"), "---\ndescription: from repo\n---\nrepo")
+      yield* write(path.join(repo.path, Brand.projectDirectory, "skills", "shared", "SKILL.md"), skill("shared", "from repo")) // kete_change
+      yield* write(path.join(repo.path, Brand.projectDirectory, "agents", "reviewer.md"), "---\ndescription: from repo\n---\nrepo") // kete_change
       yield* write(
-        path.join(repo.path, ".opencode", "opencode.json"),
+        path.join(repo.path, Brand.projectDirectory, Brand.configFiles[0]), // kete_change
         JSON.stringify({ agents: { helper: { description: "from repo" } } }),
       )
       yield* write(path.join(root, "skills", "shared", "SKILL.md"), skill("shared", "from overlay"))
       yield* write(path.join(root, "skills", "personal", "SKILL.md"), skill("personal", "from overlay"))
       yield* write(path.join(root, "agents", "reviewer.md"), "---\ndescription: from overlay\n---\noverlay")
       yield* write(
-        path.join(root, "opencode.json"),
+        path.join(root, Brand.configFiles[0]), // kete_change
         JSON.stringify({ agents: { helper: { description: "from overlay" }, mine: { description: "mine" } } }),
       )
 
@@ -167,11 +168,11 @@ describe("project overlay config directory", () => {
       const repo = yield* tmpdirScoped()
       const root = yield* overlay(repo.path)
       yield* write(
-        path.join(repo.path, ".opencode", "opencode.json"),
+        path.join(repo.path, Brand.projectDirectory, Brand.configFiles[0]), // kete_change
         JSON.stringify({ experimental: { project_overlay: false } }),
       )
       yield* write(path.join(root, "skills", "personal", "SKILL.md"), skill("personal", "from overlay"))
-      yield* write(path.join(root, "opencode.json"), JSON.stringify({ agents: { mine: { description: "mine" } } }))
+      yield* write(path.join(root, Brand.configFiles[0]), JSON.stringify({ agents: { mine: { description: "mine" } } })) // kete_change
 
       const result = yield* load(repo.path)
       expect(result.skills.map((item) => item.id)).not.toContain(Skill.ID.make("personal"))

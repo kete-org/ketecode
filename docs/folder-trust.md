@@ -20,6 +20,8 @@ Until the folder is trusted, these settings from its project configuration don't
 | `shell` | the shell every command runs in |
 | `worktree` | where worktrees, and their setup script, are created |
 | `instructions` entries that point outside the project: URLs, absolute paths, `~` and `..` | they read files elsewhere on your computer or fetch from the network |
+| `identities` | an identity can be a command that runs to get a token, or the sign-in your providers use |
+| `experimental` settings that reach past the project: `all_flags`, `machines`, `machine_relays`, `browser_stream_tunnel`, `home_memory`, `sqlite_fts`, `identities`, `env_secrets`, `console_watches`, `opencode_api` | they open other machines, your other sessions, stored secrets or outside services (setting one to `false` still applies, except `env_secrets` and `machine_relays`) |
 | `skills` URLs and git `references` | they are fetched when they load (local paths still load) |
 | shell commands in commands: ``!`…` `` in a command's template (`.kete/command(s)/**/*.md`, or `commands` in the config) | they run on your computer when you use the command; until you trust the folder, the command still works but its shell commands don't run (the prompt says so) |
 | `{env:…}` and `{file:…}` in any value | they read your environment and files; until you trust the folder they are left as written |
@@ -78,7 +80,7 @@ The list names each setting as it would load: local MCP server commands and the 
 environment variables, remote MCP URLs, provider packages, endpoints, environment variable names and
 the names of their headers (never a key or header value), plugin specs and plugin directories, each
 project hook command, formatter commands, the shell, the worktree directory, skills URLs, git
-references, policy allow statements, each environment variable and file a `{env:…}` or `{file:…}`
+references, policy allow statements, identities, those `experimental` settings, each environment variable and file a `{env:…}` or `{file:…}`
 would read, and each held-back permission rule. Control, bidi and zero-width characters are shown
 escaped (`\u{202E}`), so the text can't hide or reorder anything. If something is too long to show
 in full, the question offers only "Not now": review the configuration and trust the folder with

@@ -31,13 +31,14 @@ describe("integrationOptions", () => {
         }),
       ]).map((item) => item.id),
     ).toEqual([
-      "opencode",
-      "opencode-go",
+      // kete_change: OpenCode Zen and Go are not promoted
       "openai",
       "anthropic",
       "claude-agent",
       "github-copilot",
       "mistral",
+      "opencode-go", // kete_change
+      "opencode", // kete_change
       "custom-z",
     ])
   })
