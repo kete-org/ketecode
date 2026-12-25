@@ -143,6 +143,7 @@ import { KeteAutoMemory } from "../kete/auto-memory.js" // kete_change
 import { KeteMemoryFiles } from "../kete/memory-files.js" // kete_change
 import { KeteShare } from "../kete/share/plugin.js" // kete_change
 import { KeteAccount } from "../kete/account.js" // kete_change
+import { KeteBillingPlugin } from "../kete/billing.js" // kete_change
 import { KeteWorkMode } from "../kete/work-mode.js" // kete_change
 import { VcsHgPlugin } from "./vcs/hg.js"
 import { ToolInputRepairPlugin } from "./tool-input-repair.js"
@@ -388,6 +389,8 @@ const post = [
   ConfigSkillPlugin.Plugin,
   // kete_change: after the config agent, compatibility and skill plugins, so platform-managed agents and skills win over local ones with the same slug
   KeteAgentSync.Plugin,
+  // kete_change: after the sync above, whose `retry` hook only vetoes agent errors; the balance, billing notices and out-of-credit handling; see kete/billing.ts
+  KeteBillingPlugin.Plugin,
   ConfigProviderPlugin.Plugin,
   // Run the dynamic npm SDK loader after SDK, instance, and external plugins register their `sdk` hooks.
   DynamicProviderPlugin,
