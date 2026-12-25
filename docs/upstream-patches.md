@@ -2022,3 +2022,31 @@ textarea stops using display-column offsets, `columnOf`/`indexOf` in `vim-prompt
 **Sync checklist:** check that upstream hasn't added a top-level `usage` or `billing` command, and that the
 `retry` hook still runs for errors that aren't retryable (the question depends on it; `core/test/kete/billing.test.ts`
 covers the hook, not the runner).
+
+## Stream-JSON run output (feature/run-stream-json)
+
+`kete run --format stream-json` (`docs/run-output.md`): the `json` lines plus text deltas and a final `result`.
+The totals and the `result` line are Kete-owned (`cli/src/kete/run-stream.ts`); `--format json` is unchanged.
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `cli/src/commands/commands.ts` | `stream-json` in `run`'s `format` choices and its description | flags are literals |
+| `cli/src/commands/handlers/run.ts` | Import; maps `stream-json` to `json` plus a stream; `finish()` at the end and when no server is found, `interrupt()` on Ctrl+C | the handler owns the exit |
+| `cli/src/run/run.ts` | `stream` in the input, passed on; `reportRunError` records its error | errors before the run loop print there |
+| `cli/src/run/noninteractive.ts` | `stream` in the input; `emit` records each line; text and reasoning deltas are printed | the loop drops deltas and its output is inline |
+
+**Sync checklist:** if upstream adds its own streaming format or result line, compare and drop ours.
+
+## `/loop` (feature/loop-command)
+
+`core/src/kete/loop.ts` adds `/loop [interval] <task>` and `/loop stop` on upstream's schedule engine
+(`core/src/schedule.ts`).
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `core/src/plugin/internal.ts` | Import; `KeteLoop.Plugin` in the list | internal plugin list |
+| `core/src/schedule.ts` | `step` marks a schedule done, without firing, more than a minute after `ends_at` (not for `until` checks) | a loop started before the computer was shut down ran once more, days later, with the session's permissions |
+| `core/test/schedule.test.ts` | One test for it | next to the engine's other `ends` tests |
+
+**Sync checklist:** if upstream adds its own `/loop`, compare and drop ours; if `experimental.schedules` becomes the
+default, drop the hint about the flag.

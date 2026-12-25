@@ -13,6 +13,7 @@ import { readFile } from "node:fs/promises"
 import { nonEmptyToolContent, toolOutputText, type MiniToolPart } from "@opencode/tui/mini/tool"
 import { UI } from "./ui"
 import { KeteFolderTrustCli } from "../kete/folder-trust" // kete_change
+import type { KeteRunStream } from "../kete/run-stream" // kete_change
 import { KeteSetup } from "@opencode/util/kete/setup" // kete_change
 import { KeteBillingRpc } from "@opencode/schema/kete/billing" // kete_change
 
@@ -38,6 +39,7 @@ type Input = {
   variant?: string
   thinking: boolean
   format: "default" | "json"
+  stream?: KeteRunStream.Stream // kete_change: --format stream-json (kete/run-stream.ts)
   auto: boolean
   /** True when the client is attached to a shared server rather than an exclusive in-process one. */
   attached: boolean
@@ -105,7 +107,9 @@ export async function runNonInteractivePrompt(input: Input) {
 
   const emit = (type: string, timestamp: number, data: Record<string, unknown>) => {
     if (input.format !== "json") return false
+    if (input.stream?.closed()) return true // kete_change: nothing follows the result line
     process.stdout.write(JSON.stringify({ type, timestamp, sessionID: input.sessionID, ...data }) + EOL)
+    input.stream?.record(type, { sessionID: input.sessionID, ...data }) // kete_change
     return true
   }
 
@@ -311,6 +315,13 @@ export async function runNonInteractivePrompt(input: Input) {
         })
         continue
       }
+      // kete_change start: --format stream-json prints text as it is written
+      if (input.stream && (event.type === "session.text.delta" || (event.type === "session.reasoning.delta" && input.thinking))) {
+        const type = event.type === "session.text.delta" ? "text" : "reasoning"
+        emit(`${type}_delta`, time, { part: { messageID: event.data.assistantMessageID, type }, delta: event.data.delta })
+        continue
+      }
+      // kete_change end
       if (event.type === "session.text.ended") {
         const key = contentKey(event.data.assistantMessageID, event.data.ordinal)
         const started = starts.get(`text\u0000${key}`)
