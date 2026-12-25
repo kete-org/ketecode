@@ -14,6 +14,7 @@ import { nonEmptyToolContent, toolOutputText, type MiniToolPart } from "@opencod
 import { UI } from "./ui"
 import { KeteFolderTrustCli } from "../kete/folder-trust" // kete_change
 import { KeteSetup } from "@opencode/util/kete/setup" // kete_change
+import { KeteBillingRpc } from "@opencode/schema/kete/billing" // kete_change
 
 type Model = {
   providerID: string
@@ -241,6 +242,13 @@ export async function runNonInteractivePrompt(input: Input) {
       }
       if (!("sessionID" in event.data) || event.data.sessionID !== input.sessionID) continue
       const time = toMillis("created" in event ? event.created : undefined)
+      // kete_change start: low balance and plan-ending notices go to stderr, one line each
+      const notice = KeteBillingRpc.warning(event)
+      if (notice) {
+        UI.println(notice.message)
+        continue
+      }
+      // kete_change end
 
       if (event.type === "session.inbox.delivered") {
         if (event.data.inboxID === messageID) {
