@@ -3,6 +3,7 @@
 
 import path from "node:path"
 import type { Account } from "./account"
+import type { Status as Billing } from "./billing"
 import type { Status } from "./server"
 
 export type AccountState = Account | { readonly error: string } | undefined
@@ -21,7 +22,13 @@ const MODE_TEXT: Readonly<Record<PermissionMode, { readonly text: string; readon
   plan: { text: "$(eye) Plan", tooltip: "This chat is read-only: edits and commands that change anything are blocked" },
 }
 
-export function statusBar(server: Status, account: AccountState, waiting = 0, permissionMode: PermissionMode = "default") {
+export function statusBar(
+  server: Status,
+  account: AccountState,
+  waiting = 0,
+  permissionMode: PermissionMode = "default",
+  billing?: Billing,
+) {
   const icon = {
     stopped: "$(circle-outline)",
     starting: "$(sync~spin)",
@@ -31,14 +38,17 @@ export function statusBar(server: Status, account: AccountState, waiting = 0, pe
   }[server.state]
   const who =
     account === undefined ? "" : "error" in account ? "" : account.signedIn ? ` · ${account.organization}` : " · Signed out"
+  const balance = account !== undefined && !("error" in account) && account.signedIn ? billing : undefined
+  const credits = balance ? ` · ${balance.low ? "$(warning) " : ""}${balance.credits} credits` : ""
   const approvals = waiting > 0 ? ` · $(bell-dot) ${waiting}` : ""
   const shown = MODE_TEXT[permissionMode]
   const mode = shown ? ` · ${shown.text}` : ""
   return {
-    text: `${icon} $(kete-mark) Kete${who}${approvals}${mode}`,
+    text: `${icon} $(kete-mark) Kete${who}${credits}${approvals}${mode}`,
     tooltip: [
       serverLine(server),
       accountLine(account),
+      ...(balance ? [`Balance: ${balance.credits} credits (${balance.plan} plan)${balance.low ? ", running low" : ""}`] : []),
       ...(shown ? [shown.tooltip] : []),
       ...(waiting > 0 ? [`${waiting} waiting for your approval in the chat`] : []),
     ].join("\n"),

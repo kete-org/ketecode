@@ -95,6 +95,11 @@
         "title": "Kete Code: Status"
       },
       {
+        "command": "kete.openBilling",
+        "title": "Kete Code: Open Billing",
+        "enablement": "kete.signedIn"
+      },
+      {
         "command": "kete.sendSelection",
         "title": "Kete Code: Send Selection to Chat"
       },

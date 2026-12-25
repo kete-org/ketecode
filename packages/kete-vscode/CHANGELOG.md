@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- The status bar shows your credit balance, with a warning sign when it falls below 20% of your
+  plan's allowance. A notification tells you once per session when it runs low, when a plan that
+  doesn't renew is about to end, and when a request is refused for lack of credits. "Kete Code: Open
+  Billing" opens your organization's billing page.
 - Bundles the new `kete` runtime: responses that hit the output limit carry on, compaction keeps
   recent messages word for word, long-running commands are no longer cut off after five minutes, and
   policy statements move to a top-level `policies` key (the old form still works). Details in the CLI
