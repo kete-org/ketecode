@@ -2006,3 +2006,19 @@ one textarea edit, and adds `/vim`. No upstream vim mode existed (checked 2026-1
 
 **Sync checklist:** if upstream adds a vim mode or its own modal editing, compare and drop ours; if the prompt's
 textarea stops using display-column offsets, `columnOf`/`indexOf` in `vim-prompt.tsx` must follow.
+
+## Billing (feature/billing-cli)
+
+`kete usage`, `kete billing`, the balance and its notices, and the out-of-credit question
+(`docs/platform/billing-v1.md`). Kete files: `util/src/kete/billing.ts`, `schema/src/kete/billing.ts`,
+`core/src/kete/billing.ts`, `cli/src/kete/billing*.ts`, `tui/src/kete/balance.tsx` and the editors' billing files.
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `cli/src/index.ts` | Handler map entries for `usage` and `billing` | the handler map is a literal |
+| `core/src/plugin/internal.ts` | Import; `KeteBillingPlugin` in `post`, after `KeteAgentSync` | internal plugin list |
+| `cli/src/run/noninteractive.ts` (and its test) | Import; a `kete.billing` warning event prints one line to stderr | the event loop has no hook |
+
+**Sync checklist:** check that upstream hasn't added a top-level `usage` or `billing` command, and that the
+`retry` hook still runs for errors that aren't retryable (the question depends on it; `core/test/kete/billing.test.ts`
+covers the hook, not the runner).

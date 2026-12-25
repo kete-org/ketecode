@@ -497,6 +497,7 @@ describe("runNonInteractivePrompt", () => {
     expect(process.exitCode).toBe(1)
   })
 
+  // kete_change start: kete.billing notices
   test("a billing warning goes to stderr, never into the output", async () => {
     const notice = {
       id: "evt_notice",
@@ -510,6 +511,7 @@ describe("runNonInteractivePrompt", () => {
     expect(output.stdout).not.toContain("Your credit balance is low")
     expect(output.exitCode).toBe(0)
   })
+  // kete_change end
 
   test("V1 JSON output flushes step_start before an unrelated step failure", async () => {
     const output = await capture({

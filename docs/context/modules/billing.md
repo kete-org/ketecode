@@ -1,0 +1,50 @@
+---
+module: billing
+paths: [packages/util/src/kete/billing.ts, packages/schema/src/kete/billing.ts, packages/core/src/kete/billing.ts, packages/cli/src/kete/billing.ts, packages/cli/src/kete/billing-flow.ts, packages/tui/src/kete/balance.tsx, packages/kete-vscode/src/billing.ts, packages/kete-jetbrains/src/main/kotlin/ai/ketecode/jetbrains/core/Billing.kt]
+verified-at: 792061b7c5
+---
+## Quick answers
+- Where do the plan, balance and entitlements come from? `GET /api/v1/billing` with the account key (`docs/platform/billing-v1.md`), through `KeteBilling.refresh` (`util/src/kete/billing.ts`), cached in `<config>/managed/<org id>/billing.json`. The CLI, `kete login` and the runtime share that file; `kete logout` removes the folder.
+- What does a 404 mean? The platform has pricing off: cached as `billing: null`, and nothing about billing is shown.
+- How often does the runtime ask? At startup when the copy is over an hour old, then hourly, and on `rpc.kete.account.changed`. Not in offline mode or job mode.
+- Which balance is shown between fetches? `x-kete-credits-remaining` on every OK gateway response (credits, not micros). The gateway measures it after holding the request's worst-case cost, so it is a little lower than the settled balance.
+- When is low balance announced? Below 20% of `allowance_micros`, once per root session (subagents share it); no allowance, no warning.
+- What happens on `kete_credits_exhausted` (402)? The message is rewritten with the billing link, and in an interactive root session the retry hook asks in a question form whether to continue on the gateway's `suggested_model`. Only a yes calls `switchModel` and retries. Unattended runs, job mode, subagents and managed agents are never asked.
+- And `kete_spend_limit_exceeded`? The user is told to contact the organization admin; no model is offered.
+- What do the entitlements gate? Nothing: no feature `sdlc.cloud`, `sdlc.local` or `skills.private` names exists in this runtime. They are only cached.
+
+## Purpose
+Shows what the user can still spend and what to do when it runs out, in the CLI, TUI, VS Code and JetBrains. It informs; the gateway decides.
+
+## Entry points
+- CLI: `kete usage [--format json]`, `kete billing` (`cli/src/kete/billing.ts`, flow `billing-flow.ts`).
+- Runtime: plugin and RPC `kete.billing` (method `status`, events `changed` and `notice`), registered in `core/src/plugin/internal.ts` (marked).
+
+## Key files
+- `util/src/kete/billing.ts`: lenient schema, client, cache, `billingURL`, `low`, `creditsHeader`, `passEnding`, `usageLines`.
+- `core/src/kete/billing.ts`: refresh, `http.response` hook (balance, notices, refusal messages), `retry` hook (the question).
+- `schema/src/kete/billing.ts`: the RPC and `warning(event)`, which picks the notices a chat doesn't already show.
+
+## Data flow
+Cache or fetch -> plugin state -> `status` and `changed`. Gateway response -> balance or refusal -> `notice` -> TUI toast, `kete run` stderr line, VS Code and JetBrains notification with "Open Billing".
+
+## Data and APIs used
+`GET /api/v1/billing`; gateway headers `x-kete-credits-remaining` and `x-kete-error-code`; refusal fields `suggested_model`, `balance_credits`, `topup_url` (in `error`, or `error.details[0].metadata` for Gemini).
+
+## Rules that must not break
+- Never switch model without the user's yes; never ask an unattended run.
+- Only a page on the signed-in platform's origin is opened or shown as a link (https, or http on loopback): `KeteBilling.billingURL`.
+- Unknown, stale, offline or 404 never blocks anything.
+- The key never appears in output, errors or the cache.
+
+## Testing
+`util/test/kete/billing.test.ts`, `core/test/kete/billing.test.ts`, `cli/test/kete/billing.test.ts`, `cli/test/run/noninteractive.test.ts`, `tui/test/kete/balance.test.tsx`, `kete-vscode/test/billing.test.ts`, JetBrains `core/BillingTest.kt`.
+
+## Changes
+Added with pricing milestone 4. Upstream edits are listed in `docs/upstream-patches.md` "Billing".
+
+## Gotchas
+- The TUI sidebar's USD balance is separate: it comes from `/api/v1/me` through the gateway provider's integration metadata.
+- Plugins run once per folder, so a second open folder can show an older balance until its next response.
+- `renews: false` also covers cancelled plans, so the notice says "plan", not "pass".
+- With the platform's credit metering off, the 402 is `insufficient_credit` without `x-kete-error-code`; it passes through unchanged.

@@ -521,6 +521,13 @@ the same PR.
 - **Relies on:** the platform returning `/shares/{id}` as `url` on a link re-share (the runtime keeps the original link in its record); `share_disabled`/`share_link_not_allowed` error codes.
 - **Change rule:** additive only; client, snapshot, mirror doc and `docs/sharing.md` change together. See card `session-share`.
 
+## 6j. Billing v1 (`GET /api/v1/billing`) and the gateway's credit refusals
+
+- **Doc:** `docs/platform/billing-v1.md`; the platform's source is `packages/shared/src/api/v1/billing.ts` there.
+- **Client:** `packages/util/src/kete/billing.ts` (lenient decode; account key only, no redirects, 15 s). 404 = pricing off, hide everything.
+- **Gateway:** `x-kete-credits-remaining` (decimal credits, after the request's hold) and the refusals `kete_credits_exhausted` and `kete_spend_limit_exceeded` in `x-kete-error-code`, with `suggested_model`, `balance_credits` and `topup_url` in the error (`packages/core/src/kete/billing.ts`). There is no fallback header: continuing on another model is a new request naming that model.
+- **Change rule:** additive only; an absent entitlement means "not limited here". See card `billing`.
+
 ## 7. Local account state files (not wire contracts, but part of the shared surface)
 
 - `<config>/account.json` — `packages/util/src/kete/account.ts:18-28` (`Account`
