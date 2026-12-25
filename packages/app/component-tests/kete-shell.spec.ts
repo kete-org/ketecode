@@ -1,8 +1,11 @@
 import { expect, test } from "../../lab/playwright/test"
 
 const SESSION = '[data-kete="sidebar-session"]'
+
 const SECTION = '[data-kete="sidebar-section"]'
+
 const TITLE = '[data-kete="sidebar-section-title"]'
+
 const COUNT = '[data-kete="sidebar-count"]'
 
 test("lists the eight newest sessions with the total and View more", async ({ mount }) => {

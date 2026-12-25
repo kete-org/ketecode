@@ -112,6 +112,7 @@ export function createNewSessionComposerAdapter(props: {
       const directory = worktree === "main" ? projectDirectory : worktree
       const sessionID = Session.ID.create()
       const settled = Promise.withResolvers<Started>()
+
       // kete_change start: the session's mode (Code | Work); Work leaves the agent to the runtime
       const kete = KeteModeSwitch.createFields({
         agent: selection.agent,

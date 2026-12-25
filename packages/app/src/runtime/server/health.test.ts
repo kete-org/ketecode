@@ -12,8 +12,10 @@ const info = (version = "1.2.3") =>
 
 // kete_change start: the health check also asks `kete.handshake`; answer it like a compatible server
 const handshakePath = "/api/rpc/kete.handshake/get"
+
 const reply = (input: RequestInfo | URL, version?: string) => {
   const url = input instanceof URL ? input : new URL(input instanceof Request ? input.url : input)
+
   return url.pathname === handshakePath
     ? Response.json({ output: { protocol: KeteHandshakeRpc.PROTOCOL, runtime: version ?? "1.2.3", modes: ["code"] } })
     : info(version)
@@ -31,6 +33,7 @@ function restoreTimeout(descriptor: PropertyDescriptor | undefined) {
   const signal: Partial<typeof AbortSignal> = AbortSignal
   delete signal.timeout
 }
+
 function abortFromInput(input: RequestInfo | URL, init?: RequestInit) {
   if (init?.signal) return init.signal
 

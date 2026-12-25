@@ -2068,6 +2068,9 @@ Upstream's `edit`, `write` and `patch` results are plain text now and `shell`'s 
 files a call names from its input (`core/src/kete/touched-files.ts`: audit log, stale-write guard, language servers) and a
 command's exit code from the result's metadata. `core/test/kete/tool-results.test.ts` checks this against the real tools.
 
+`script/lint-changed.ts` (the pre-push hook) compares with `main`; upstream's compares with its `dev`, which would count
+every Kete file as changed.
+
 Kept as upstream has it, to know about:
 
 - Plugins named by a range, `@latest` or a Git branch update themselves once a day (upstream #64764, #65052). Folder trust

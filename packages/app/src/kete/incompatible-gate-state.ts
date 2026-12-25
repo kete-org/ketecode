@@ -11,5 +11,6 @@ export function coveredServer(input: {
 }): string | undefined {
   if (input.route.type === "session" || input.route.type === "draft" || input.route.type === "settings") return
   const key = input.visible.find((visible) => visible === input.selected) ?? input.visible[0]
+
   return key !== undefined && input.health[key]?.type === "incompatible" ? key : undefined
 }

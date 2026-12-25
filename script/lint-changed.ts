@@ -2,7 +2,7 @@
 // Fails when a GUI package file this branch adds or edits has any oxlint problem, including warn-level rules (anti-slop):
 // a change that touches a file leaves the whole file clean. Untouched files and other packages are not checked.
 // Usage: bun script/lint-changed.ts [base-ref] [--committed]
-//   (default base: merge base with upstream/dev, origin/dev, or dev)
+//   (default base: merge base with origin/main, or main) kete_change
 // --committed (the pre-push hook): only files changed in commits since the base, so uncommitted or untracked work in
 // progress doesn't block a push it isn't part of, and a clone without a dev ref skips the check instead of failing.
 import { $ } from "bun"
@@ -69,15 +69,15 @@ process.exit(report.diagnostics.length > 0 ? 1 : 0)
 
 async function resolveBase(explicit: string | undefined) {
   if (explicit) return (await $`git rev-parse ${explicit}`.text()).trim()
-  const refs = ["upstream/dev", "origin/dev", "dev"]
+  const refs = ["origin/main", "main"] // kete_change: Kete Code merges into main, not OpenCode's dev
   const found = await Promise.all(
     refs.map(async (ref) => (await $`git rev-parse --verify --quiet ${ref}`.nothrow().quiet()).exitCode === 0),
   )
   const ref = refs.find((_, index) => found[index])
   if (!ref && committed) {
-    console.warn("lint:changed: no upstream/dev, origin/dev or dev ref found; skipping")
+    console.warn("lint:changed: no origin/main or main ref found; skipping") // kete_change
     process.exit(0)
   }
-  if (!ref) throw new Error("lint:changed: no v2 ref found; pass a base ref")
+  if (!ref) throw new Error("lint:changed: no origin/main or main ref found; pass a base ref") // kete_change
   return (await $`git merge-base HEAD ${ref}`.text()).trim()
 }

@@ -126,6 +126,7 @@ export async function checkServerHealth(
       fetch,
       headers,
     })
+
     const current = await client.server
       .info({ signal })
       // a server that doesn't speak this app's protocol is incompatible

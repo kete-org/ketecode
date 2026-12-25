@@ -46,6 +46,7 @@ export const layer = Layer.effect(
       const cli = yield* resolve
 
       if (!cli.binary) return yield* Effect.fail(new Error("Bundled CLI executable is unavailable"))
+
       // kete_change start: upstream's installer puts OpenCode's `opencode` on the PATH; Kete Code's CLI comes from
       // its own package managers (ADR 0009) until the desktop app installs it itself
       return yield* Effect.fail(

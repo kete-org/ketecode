@@ -14,6 +14,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
   const builtin = builtinMainContext(ctx)
   const build = ctx.app
   const lifecycle = builtin.lifecycle
+
   // electron-updater reads its feed from app-update.yml. Distro packages that update the app themselves (such as the
   // AUR's opencode-desktop-bin) delete it, and every check would then fail.
   // kete_change start: no Kete Code update feed yet
@@ -21,6 +22,7 @@ const setup: Plugin.MainSetup = async (ctx) => {
     build.packaged &&
     KeteDesktop.updatesEnabled(build.channel) &&
     existsSync(join(process.resourcesPath, "app-update.yml"))
+
   // kete_change end
   // Holds no resources, so it needs no cleanup.
   const context = logContext(ctx.log.write)

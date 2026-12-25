@@ -50,6 +50,7 @@ const APP_IDS = KeteDesktop.appIDs // kete_change
 // kete_change start: the channel's update feed, or none (KeteDesktop.updateFeeds); without one there is no app-update.yml
 function ketePublish(channel: KeteDesktop.Channel) {
   const url = KeteDesktop.updateFeeds[channel]
+
   return url ? { provider: "generic" as const, url, channel: "latest" } : null
 }
 // kete_change end
@@ -79,6 +80,14 @@ function linuxExecutableName(appId: string): string {
   return appId.replace(/\.desktop$/, "")
 }
 
+// kete_change start: its own function, so the metadata has no conditional spread
+function releaseVersion(): { version?: string } {
+  const version = process.env.OPENCODE_VERSION
+
+  return version ? { version } : {}
+}
+// kete_change end
+
 const getBase = (appId: string): Configuration => {
   const target = getCurrentCli()
   const binding = previewBinding(target.os, target.cpu)
@@ -101,7 +110,7 @@ const getBase = (appId: string): Configuration => {
       desktopName,
       author: { name: Brand.displayName },
       homepage: Brand.urls.releases,
-      ...(process.env.OPENCODE_VERSION ? { version: process.env.OPENCODE_VERSION } : {}),
+      ...releaseVersion(),
     },
     // kete_change end
     files: [
