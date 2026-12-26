@@ -36,7 +36,7 @@ export class Subagents extends Schema.Class<Subagents>("ConfigKete.Subagents")({
   }),
   worktree: Schema.Literals(["never", "background"]).pipe(optional).annotate({
     description:
-      'When a new subagent runs in its own git worktree without being asked to: "background" for background subagents whose agent may edit files, so parallel agents never share a checkout (they start from the last commit, without your uncommitted changes). Defaults to "never". The subagent tool\'s `worktree` input always wins.',
+      'When a new subagent runs in its own git worktree without being asked to: "background" for every subagent whose agent may edit files (subagents always run in the background), except workflow steps, so parallel agents never share a checkout (they start from the last commit, without your uncommitted changes). Defaults to "never". The subagent tool\'s `worktree` input always wins.',
   }),
 }) {}
 

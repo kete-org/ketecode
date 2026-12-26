@@ -317,14 +317,14 @@ describe("the plugin with a fake language server", () => {
       const spawner = yield* ChildProcessSpawner
       return Layer.mergeAll(
         Layer.succeed(Location.Service, location),
-        Layer.succeed(Environment.Service, Environment.Service.of({ files: {} as any, spawner })),
+        Layer.succeed(Environment.Service, Environment.Service.of({ id: Environment.localID, files: {} as any, spawner } as any)),
         Config.testLayer([
           { type: "document", path: path.join(globalDir, "kete.json"), info: { lsp, ...(options.kete ? { kete: options.kete } : {}), ...(options.policies ? { policies: options.policies } : {}) } } as any,
         ]),
         Layer.succeed(
           FileAccess.Service,
           FileAccess.Service.of({
-            resolve: (input: { path: string }) => Effect.succeed({ absolute: path.resolve(workspace, input.path) }),
+            resolve: (input: { path: string }) => Effect.succeed({ absolute: path.resolve(workspace, input.path), environment: { id: Environment.localID } }),
           } as any),
         ),
         ...(options.orgPolicies ? [Layer.succeed(Permission.Service, permissionWith(options.orgPolicies))] : []),
@@ -353,7 +353,7 @@ describe("the plugin with a fake language server", () => {
         agent: "build",
         status: "completed",
         input: { path: file },
-        result: { output: tool === "write" ? { target: absolute } : {}, content: [{ type: "text", text: "Edit applied." }] },
+        result: { output: "", content: [{ type: "text", text: "Edit applied." }] },
       }
       for (const hook of hooks) await Effect.runPromise(hook(event))
       return event.result.content as Array<{ type: string; text: string }>

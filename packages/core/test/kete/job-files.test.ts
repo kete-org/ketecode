@@ -1,13 +1,13 @@
 // KeteJobFiles over an in-memory kernel (job mode piece A3, AC1 unit level): every operation of
 // plan.md table B maps to the local driver's error channels, refusals are `Failed` with a
-// `KeteConfinedFs.Refused` cause, and all seven methods are overridden (execDefaults never runs).
+// `KeteConfinedFs.Refused` cause, and all eight methods are overridden (execDefaults never runs).
 import { describe, expect, test } from "bun:test"
 import { mkdtempSync, realpathSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { Effect, Exit } from "effect"
 import { KeteConfinedFs } from "@opencode/util/kete/confined-fs"
-import { EnvironmentUnavailable } from "../../src/environment/unavailable"
+import { EnvironmentHost } from "../../src/environment/host"
 import { Environment } from "../../src/environment/index"
 import { KeteJobFiles } from "../../src/kete/job-files"
 import { makeFake } from "../../../util/test/kete/fixture/fake-syscalls"
@@ -22,7 +22,7 @@ function setup() {
   fake.tree.symlink("linkdir", "/etc")
   fake.tree.magic("proc-root")
   const root = KeteConfinedFs.open(base, fake.sys, "linux")
-  const driver = KeteJobFiles.driver(root, EnvironmentUnavailable.spawner)
+  const driver = KeteJobFiles.driver(root, EnvironmentHost.unavailableSpawner)
   return { fake, files: Environment.makeFiles(driver), driver }
 }
 
@@ -35,9 +35,9 @@ const failure = <A, E>(exit: Exit.Exit<A, E>) => {
 }
 
 describe("KeteJobFiles.driver", () => {
-  test("overrides all seven FilesImpl methods", () => {
+  test("overrides every FilesImpl method", () => {
     const { driver } = setup()
-    expect(Object.keys(driver.overrides ?? {}).sort()).toEqual(["list", "mkdir", "move", "read", "remove", "stat", "write"])
+    expect(Object.keys(driver.overrides ?? {}).sort()).toEqual(["append", "list", "mkdir", "move", "read", "remove", "stat", "write"])
   })
 
   test("read: content, NotFound, WrongKind, refusal", async () => {

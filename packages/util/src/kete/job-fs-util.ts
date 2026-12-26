@@ -106,6 +106,8 @@ function toPlatformError(root: KeteConfinedFs.Root, method: string, value: strin
   return systemError({ _tag: "Unknown", module: "FileSystem", method, pathOrDescriptor: value, description: failure.reason })
 }
 
+const entryTypes = { file: "File", directory: "Directory", symlink: "SymbolicLink", other: "Unknown" } as const
+
 /** The wrapper over a real FSUtil service. Exported for tests; `layer` builds it in the graph. */
 export function wrap(real: FSUtil.Interface, root: KeteConfinedFs.Root): FSUtil.Interface {
   const ops = KeteConfinedFs.ops(root)
@@ -232,7 +234,11 @@ export function wrap(real: FSUtil.Interface, root: KeteConfinedFs.Root): FSUtil.
       return readDirectoryNames(value)
     },
     readDirectoryEntries: (value) =>
-      inside(value) ? lift("readDirectoryEntries", value, () => ops.list(value)) : real.readDirectoryEntries(value),
+      inside(value)
+        ? lift("readDirectoryEntries", value, () => ops.list(value)).pipe(
+            Effect.map((entries) => entries.map((entry) => ({ name: entry.name, type: entryTypes[entry.type] }))),
+          )
+        : real.readDirectoryEntries(value),
     realPath,
     scan,
     // Upstream's globUp calls the inner scan: re-implemented over the confined one.

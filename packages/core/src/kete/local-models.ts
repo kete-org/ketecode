@@ -31,6 +31,7 @@ import { Brand } from "@opencode/util/kete/brand"
 import { Duration, Effect, Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 import { Config } from "../config.js"
+import { Model } from "../model.js"
 import type { PluginInternal } from "../plugin/internal.js"
 import { foldSettings } from "../plugin/provider/configured.js"
 import { KeteLocalHosts } from "./local-hosts.js"
@@ -461,23 +462,17 @@ export function make(
         .pipe(Effect.orDie)
       emitter.current = (provider) => registration.events.emit("rediscover", { provider })
 
-      // Which models can call tools, as of the final model list (after config overrides).
-      const tools = new Map<string, boolean>()
-      const key = (providerID: string, modelID: string) => `${providerID}/${modelID}`
-      yield* ctx.model.transform((models) => {
-        tools.clear()
-        for (const model of models.list()) tools.set(key(model.providerID, model.id), model.capabilities.tools)
-      })
-
+      const models = yield* Model.Service
       const removeTools =
         (notice: boolean) =>
         (event: {
-          readonly model: { readonly providerID: string; readonly id: string }
+          readonly model: Model.Ref
           readonly system: Array<{ type: "text"; text: string }>
           tools: Record<string, unknown>
         }) =>
-          Effect.sync(() => {
-            if (tools.get(key(event.model.providerID, event.model.id)) !== false) return
+          Effect.gen(function* () {
+            const model = yield* models.get(event.model.providerID, event.model.id)
+            if (model?.capabilities.tools !== false) return
             for (const name of Object.keys(event.tools)) delete event.tools[name]
             if (notice) event.system.push({ type: "text", text: noToolsNotice })
           })

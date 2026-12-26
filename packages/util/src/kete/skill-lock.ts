@@ -1,5 +1,5 @@
 // `skills.lock.json` v1, beside the `skills/` folder `kete skill add` installs into: per skill, where it
-// came from, the resolved commit and the SHA-256 of each file. A file this version can't read is
+// came from, the resolved commit (git) or version (marketplace) and the SHA-256 of each file. A file this version can't read is
 // refused, never overwritten. Writes re-read just before writing and replace the file atomically, so
 // two installs at once keep each other's entries.
 
@@ -13,6 +13,8 @@ export const Entry = Schema.Struct({
   path: Schema.optional(Schema.String),
   ref: Schema.optional(Schema.String),
   commit: Schema.optional(Schema.String),
+  /** The installed version of a marketplace skill. */
+  version: Schema.optional(Schema.String),
   files: Schema.Record(Schema.String, Schema.String),
   installedAt: Schema.String,
 })

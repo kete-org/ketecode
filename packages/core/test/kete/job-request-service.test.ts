@@ -1,13 +1,14 @@
-// AC5, end to end: `KeteJobRequest.layer` wraps the real `RequestExecutor` (the same one
-// `LayerNodePlatform.requestExecutor` builds outside job mode), over a fake `HttpClient`, so these
+// AC5, end to end: the real `RequestExecutor` (the one `AI` sends every model request through) over
+// `KeteJobRequest.layer`'s guarded HTTP client, which wraps a fake `HttpClient`, so these
 // tests prove the wiring — not just each family's pure `conform` (job-request.test.ts) — including
 // that a refused request never reaches the fake client at all.
 import { describe, expect } from "bun:test"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { AIError } from "@opencode/ai/effect"
-import { RequestExecutor } from "@opencode/ai/route"
+import { AIHttpClient } from "@opencode/core/effect/app-node-platform"
 import { KeteJobRequest } from "@opencode/core/kete/job-request"
+import { RequestExecutor } from "../../../ai/src/route/executor"
 import { it } from "../lib/effect"
 
 type Call = { readonly url: string; readonly body: unknown }
@@ -36,7 +37,16 @@ const run = <A, E>(
   calls: Call[],
   limits: KeteJobRequest.Limits,
   effect: Effect.Effect<A, E, RequestExecutor.Service>,
-) => effect.pipe(Effect.provide(KeteJobRequest.layer(limits).pipe(Layer.provide(fakeHttpClient(calls)))))
+) =>
+  effect.pipe(
+    Effect.provide(
+      RequestExecutor.layer.pipe(
+        Layer.provide(Layer.effect(HttpClient.HttpClient, Effect.service(AIHttpClient))),
+        Layer.provide(KeteJobRequest.layer(limits)),
+        Layer.provide(fakeHttpClient(calls)),
+      ),
+    ),
+  )
 
 const limits: KeteJobRequest.Limits = { maxOutputTokens: 32_000 }
 const messages = [{ role: "user", content: "hi" }]

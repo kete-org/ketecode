@@ -14,11 +14,13 @@ export * as KeteWorkflows from "./workflows.js"
 import { ToolFailure } from "@opencode/ai/effect"
 import type { Context as PluginContext } from "@opencode/plugin/effect/plugin"
 import type { ConfigKete } from "@opencode/schema/config/kete"
-import { Effect, Schema, Stream } from "effect"
+import { Deferred, Effect, Schema, Stream } from "effect"
 import { Config } from "../config.js"
+import { Job } from "../job.js"
 import { SessionSchema } from "../session/schema.js"
 import { Tool } from "../tool.js"
 import { KeteDag } from "./dag.js"
+import { KeteSubagentOutcome } from "./subagent-outcome.js"
 import { KeteSubagents } from "./subagents.js"
 
 export const name = "workflow"
@@ -173,6 +175,8 @@ export const run = Effect.fnUntraced(function* (plan: Plan, input: string, concu
 })
 
 const PREVIEW = 4000
+/** How long a finished job's report may still take: it is written just after the job settles. */
+const REPORT_WAIT = "5 seconds"
 
 /** The workflow's result as the model reads it. */
 export function describe(plan: Plan, results: ReadonlyArray<StepResult>) {
@@ -229,6 +233,7 @@ export const Plugin = {
   effect: Effect.fn("KeteWorkflows.Plugin")(function* (ctx: PluginContext) {
     const config = yield* Config.Service
     const tools = yield* Tool.Service
+    const jobs = yield* Job.Service
 
     const none: Readonly<Record<string, ConfigKete.Workflow>> = {}
     const workflows = Effect.map(config.entries(), (entries) => Config.latest(entries, "kete")?.workflows ?? none)
@@ -290,22 +295,44 @@ export const Plugin = {
                       ...(step.worktree === undefined ? {} : { worktree: step.worktree }),
                     },
                   }
+                  // Subagents always run in the background; the collector hands this step the answer and the
+                  // session no notice (kete/subagent-outcome.ts).
+                  const answer = yield* Deferred.make<KeteSubagentOutcome.Report>()
                   const result = yield* snapshot
                     .execute({ sessionID: context.sessionID, agent: context.agent, messageID: context.messageID, call })
-                    .pipe(Effect.result)
+                    .pipe(Effect.provideService(KeteSubagentOutcome.Collector, answer), Effect.result)
                   if (result._tag === "Failure")
                     return { id: step.id, state: "failed" as const, error: result.failure.message }
                   const output = decodeSubagent(result.success.output)
                   if (output._tag === "None")
                     return { id: step.id, state: "failed" as const, error: "The subagent returned no result." }
-                  if (output.value.status === "running")
-                    return { id: step.id, state: "backgrounded" as const, sessionID: output.value.sessionID }
-                  return {
-                    id: step.id,
-                    state: "completed" as const,
-                    sessionID: output.value.sessionID,
-                    output: output.value.output,
-                  }
+                  const childID = output.value.sessionID
+                  // A job that ends without a report (its child never ran) must not leave the workflow waiting.
+                  const report = yield* Deferred.await(answer).pipe(
+                    Effect.raceFirst(
+                      jobs.wait({ id: childID }).pipe(
+                        Effect.andThen(
+                          Deferred.await(answer).pipe(
+                            Effect.timeoutOrElse({
+                              duration: REPORT_WAIT,
+                              orElse: () =>
+                                Effect.succeed<KeteSubagentOutcome.Report>({
+                                  status: "error",
+                                  body: "The subagent ended without an answer.",
+                                }),
+                            }),
+                          ),
+                        ),
+                      ),
+                    ),
+                  )
+                  if (report.status !== "completed")
+                    return {
+                      id: step.id,
+                      state: "failed" as const,
+                      error: `${report.body} (sessionID: ${childID})`,
+                    }
+                  return { id: step.id, state: "completed" as const, sessionID: childID, output: report.body }
                 })
 
               const results = yield* run(checked.plan, input.input, maxConcurrent, step)

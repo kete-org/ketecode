@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import path from "node:path"
+import { renderHelp } from "./fixture/help"
 import type { IntegrationInfo, McpServer } from "@opencode/client"
 import { mcpAuthChoices } from "../src/commands/handlers/mcp/auth"
 import { Brand } from "@opencode/util/kete/brand" // kete_change
@@ -50,9 +51,9 @@ test("mcp auth accepts an optional server name and rejects no-name noninteractiv
       stdout: "pipe",
       stderr: "pipe",
     })
-  const help = cli(["--help"])
-  expect(await new Response(help.stdout).text()).toContain(`${Brand.cliName} mcp auth [flags] [<name>]`) // kete_change
-  expect(await help.exited).toBe(0)
+  const help = await renderHelp(["mcp", "auth", "--help"])
+  expect(help.stdout).toContain(`${Brand.cliName} mcp auth [flags] [<name>]`) // kete_change
+  expect(help.exitCode).toBe(0)
 
   const missing = cli([])
   expect(await new Response(missing.stdout).text()).toContain(

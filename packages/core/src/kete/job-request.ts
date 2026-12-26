@@ -9,16 +9,11 @@
 
 export * as KeteJobRequest from "./job-request.js"
 
-import { Context, Effect, Layer, Redacted } from "effect"
-import { HttpClient, HttpClientRequest } from "effect/http"
+import { Effect, Layer, Redacted } from "effect"
+import { HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 import { AIError, InvalidRequestError } from "@opencode/ai/effect"
-import {
-  RequestExecutor,
-  type HttpHandler,
-  type HttpMiddleware,
-  type Interface as RequestExecutorInterface,
-} from "@opencode/ai/route"
 import { KeteJobMode } from "@opencode/util/kete/job-mode"
+import { AIHttpClient } from "../effect/app-node-platform.js"
 import { KeteJobRequestAnthropicMessages } from "./job-request/anthropic-messages.js"
 import { KeteJobRequestGemini } from "./job-request/gemini.js"
 import { KeteJobRequestOpenAIChat } from "./job-request/openai-chat.js"
@@ -150,39 +145,23 @@ const check = (
     return HttpClientRequest.bodyText(request, JSON.stringify(conformed.body), "application/json")
   })
 
-/** Wraps a `HttpMiddleware`'s inner handler so the final bytes it hands the network — after
- * whatever the `http.request` hook did — are checked again, not just the initial request. Defence
- * in depth: in job mode the only hooks are internal plugins. `HttpHandler`'s error channel is a
- * plain `Error`, so a refusal is converted at this boundary; `execute` below still fails with the
- * original `AIError`. */
-const guard =
-  (handler: HttpHandler, limits: Limits): HttpHandler =>
-  (request) =>
-    check(request, limits).pipe(
-      Effect.mapError((error) => new Error(error.message)),
-      Effect.flatMap(handler),
-    )
-
-const guardMiddleware = (middleware: HttpMiddleware | undefined, limits: Limits): HttpMiddleware | undefined =>
-  middleware === undefined ? undefined : (request, handler) => middleware(request, guard(handler, limits))
-
-/** Builds the real executor (`RequestExecutor.layer`) and wraps it so every request is checked, and
- * rewritten, before it reaches the network. */
-export function layer(limits: Limits): Layer.Layer<RequestExecutor.Service, never, HttpClient.HttpClient> {
+/** The HTTP client behind `AI` with every request checked, and rewritten, as the last step before the
+ * network, after any `http.request` hook. The refusal travels as the cause of an `HttpClientError`;
+ * the AI package hands it back unchanged, so it isn't retried like a transport failure. */
+export function layer(limits: Limits): Layer.Layer<AIHttpClient, never, HttpClient.HttpClient> {
   return Layer.effect(
-    RequestExecutor.Service,
-    Effect.gen(function* () {
-      const http = yield* HttpClient.HttpClient
-      const innerContext = yield* Layer.build(RequestExecutor.layer).pipe(
-        Effect.provideService(HttpClient.HttpClient, http),
-      )
-      const inner = Context.get(innerContext, RequestExecutor.Service)
-      const execute: RequestExecutorInterface["execute"] = (request, middleware) =>
-        Effect.gen(function* () {
-          const rewritten = yield* check(request, limits)
-          return yield* inner.execute(rewritten, guardMiddleware(middleware, limits))
-        })
-      return RequestExecutor.Service.of({ execute })
-    }),
+    AIHttpClient,
+    Effect.map(HttpClient.HttpClient, (http) =>
+      HttpClient.mapRequestEffect(http, (request) =>
+        check(request, limits).pipe(
+          Effect.mapError(
+            (cause) =>
+              new HttpClientError.HttpClientError({
+                reason: new HttpClientError.TransportError({ request, cause, description: cause.message }),
+              }),
+          ),
+        ),
+      ),
+    ),
   )
 }

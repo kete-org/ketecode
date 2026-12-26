@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { $ } from "bun"
 import fs from "fs/promises"
 import path from "path"
-import { Effect, Layer, Schema } from "effect"
+import { Deferred, Effect, Layer, Schedule, Schema } from "effect"
 import { Money } from "@opencode/schema/money"
 import { Worktree as WorktreeSchema } from "@opencode/schema/worktree"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -10,7 +10,7 @@ import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
 import { FSUtil } from "@opencode/util/fs-util"
 import { AppProcess } from "@opencode/util/process"
-import { makeGlobalNode, makeLocationNode } from "@opencode/util/effect/app-node"
+import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Database } from "@opencode/core/database/database"
 import { Bus } from "@opencode/core/bus"
 import { Config } from "@opencode/core/config"
@@ -22,6 +22,7 @@ import { Agent } from "@opencode/core/agent"
 import { Job } from "@opencode/core/job"
 import { KV } from "@opencode/core/kv"
 import { KeteGit } from "@opencode/core/kete/git"
+import { KeteSubagentOutcome } from "@opencode/core/kete/subagent-outcome"
 import { KeteWorktrees } from "@opencode/core/kete/worktrees"
 import { KeteSessionMove } from "@opencode/core/kete/session-move"
 import { KeteStaleWrite } from "@opencode/core/kete/stale-write"
@@ -34,6 +35,8 @@ import { Session } from "@opencode/core/session"
 import { SessionEvent } from "@opencode/core/session/event"
 import { SessionExecution } from "@opencode/core/session/execution"
 import { SessionMessage } from "@opencode/core/session/message"
+import { SessionRunner } from "@opencode/core/session/runner/index"
+import { SessionRunnerLLM } from "@opencode/core/session/runner/llm"
 import { SessionStore } from "@opencode/core/session/store"
 import { Plugin } from "@opencode/core/plugin"
 import { Project } from "@opencode/core/project"
@@ -71,11 +74,12 @@ const record = (overrides: Partial<KeteWorktrees.Record> = {}): KeteWorktrees.Re
 })
 
 // A child answers at once. By its title, it first commits a file ("commit") or leaves one
-// uncommitted ("dirty") in its own directory.
-const executionNode = makeGlobalNode({
-  service: SessionExecution.Service,
+// uncommitted ("dirty") in its own directory. Only the model loop is fake: the job, its settlement and the report
+// to the parent are the runtime's.
+const runnerNode = makeLocationNode({
+  service: SessionRunner.Service,
   layer: Layer.effect(
-    SessionExecution.Service,
+    SessionRunner.Service,
     Effect.gen(function* () {
       const bus = yield* Bus.Service
       const store = yield* SessionStore.Service
@@ -111,13 +115,8 @@ const executionNode = makeGlobalNode({
           tokens,
         })
       })
-      return SessionExecution.Service.of({
-        active: Effect.succeed(new Set()),
-        isActive: () => Effect.succeed(false),
-        resume: complete,
-        wake: () => Effect.void,
-        interrupt: () => Effect.succeed(false),
-        awaitIdle: () => Effect.void,
+      return SessionRunner.Service.of({
+        drain: ({ sessionID }) => complete(sessionID).pipe(Effect.as(SessionRunner.DrainResult.Complete())),
       })
     }),
   ),
@@ -173,7 +172,7 @@ const it = testEffect(
       Project.node,
     ]),
     [
-      SessionExecution.node.replace(executionNode),
+      SessionRunnerLLM.node.replace(runnerNode),
       Global.node.replace(tempGlobalLayer),
       offlineModels,
       PluginSupervisor.node.replace(plugins),
@@ -215,8 +214,25 @@ const setupWith = (config?: Record<string, unknown>) =>
         ...toolIdentity,
         call: { type: "tool-call", id, name: SubagentTool.name, input: { agent: "reviewer", ...input } },
       })
+    /** `run`, then what the subagent reported to its parent once it finished. */
+    const finish = (id: string, input: Record<string, unknown>) =>
+      Effect.gen(function* () {
+        const result = yield* run(id, input)
+        expect(result).toMatchObject({ status: "completed", metadata: { status: "running" } })
+        const childID = outputSessionID(result.metadata)
+        const report = yield* sessions.inbox(parent.id).pipe(
+          Effect.map((items) =>
+            items.flatMap((item) =>
+              item.type === "synthetic" && item.payload.metadata?.childID === childID ? [item.payload.text] : [],
+            ),
+          ),
+          Effect.repeat({ until: (reports) => reports.length > 0, schedule: Schedule.spaced("10 millis") }),
+          Effect.timeout("10 seconds"),
+        )
+        return { childID, report: report.join("\n") }
+      })
     const hooks = yield* PluginHooks.Service.pipe(Effect.provide(locations.get(parent.location)))
-    const call = { agent: toolIdentity.agent, messageID: toolIdentity.messageID }
+    const call = { agent: toolIdentity.agent, messageID: toolIdentity.messageID, codemode: false }
     /** Fires `tool`'s execute.before hooks as `sessionID`, as if the model called it with `input`. */
     const before = (tool: string, sessionID: Session.ID, input: Record<string, unknown>) =>
       hooks.trigger("tool", "execute.before", {
@@ -244,12 +260,13 @@ const setupWith = (config?: Record<string, unknown>) =>
         sessionID,
         agent: toolIdentity.agent,
         messageID: toolIdentity.messageID,
+        codemode: false,
         id: Tool.CallID.make(`call-move-${Math.random()}`),
         input,
       })
     const git = (directory: string, ...args: string[]) =>
       Effect.promise(() => $`git ${args}`.cwd(directory).quiet().nothrow())
-    return { dir: dir.path, sessions, parent, run, git, move, before, after }
+    return { dir: dir.path, sessions, parent, run, finish, git, move, before, after }
   })
 
 const setup = setupWith()
@@ -259,12 +276,6 @@ const exists = (file: string) =>
     () => true,
     () => false,
   )
-
-const Content = Schema.Array(Schema.Struct({ text: Schema.String }))
-const text = (result: { readonly content?: unknown }) =>
-  Schema.decodeUnknownSync(Content)(result.content ?? [])
-    .map((part) => part.text)
-    .join("\n")
 
 describe("KeteWorktrees helpers", () => {
   test("only the session a record names owns the worktree", () => {
@@ -382,17 +393,17 @@ describe("KeteWorktrees.guard", () => {
 describe("subagent worktrees", () => {
   it.live("runs a child on its own branch and reports the commits it made", () =>
     Effect.gen(function* () {
-      const { dir, sessions, parent, run, git } = yield* setup
-      const result = yield* run("call-commit", { description: "commit feature", prompt: "add it", worktree: true })
-      expect(result).toMatchObject({ status: "completed", metadata: { status: "completed" } })
+      const { dir, sessions, parent, finish, git } = yield* setup
+      const { childID, report } = yield* finish("call-commit", { description: "commit feature", prompt: "add it", worktree: true })
+      expect(report).toContain('state="completed"')
 
-      const child = yield* sessions.get(outputSessionID(result.metadata))
+      const child = yield* sessions.get(childID)
       const owned = KeteWorktrees.owned(child)
       expect(owned?.branch).toStartWith("kete/agent-")
       expect(`${child.location.directory}`).toBe(owned!.root)
       expect(child.location.directory).not.toBe(parent.location.directory)
-      expect(text(result)).toContain(`<worktree branch="${owned!.branch}"`)
-      expect(text(result)).toContain("1 commit since")
+      expect(report).toContain(`<worktree branch="${owned!.branch}"`)
+      expect(report).toContain("1 commit since")
 
       // The commit is on the branch, and the parent's checkout is untouched.
       expect((yield* git(dir, "log", "--format=%s", owned!.branch)).stdout.toString()).toContain("feature")
@@ -406,17 +417,21 @@ describe("subagent worktrees", () => {
 
   it.live("removes the worktree and branch of a child that changed nothing, and refuses to continue it", () =>
     Effect.gen(function* () {
-      const { dir, sessions, parent, run, git } = yield* setup
-      const result = yield* run("call-nothing", { description: "look around", prompt: "read", worktree: true })
-      expect(result).toMatchObject({ status: "completed" })
-      expect(text(result)).toContain("changed nothing, so its worktree and branch")
+      const { dir, sessions, parent, run, finish, git } = yield* setup
+      const { childID, report } = yield* finish("call-nothing", { description: "look around", prompt: "read", worktree: true })
+      expect(report).toContain("changed nothing, so its worktree and branch")
 
-      const childID = outputSessionID(result.metadata)
       const owned = KeteWorktrees.owned(yield* sessions.get(childID))
       expect(yield* Effect.promise(() => exists(owned!.root))).toBe(false)
       expect((yield* git(dir, "branch", "--list", owned!.branch)).stdout.toString().trim()).toBe("")
-      yield* sessions.wait(childID)
-      expect((yield* sessions.get(childID)).location.directory).toBe(parent.location.directory)
+      // The report goes out as the child settles; it moves home right after.
+      yield* sessions.get(childID).pipe(
+        Effect.repeat({
+          until: (child) => child.location.directory === parent.location.directory,
+          schedule: Schedule.spaced("10 millis"),
+        }),
+        Effect.timeout("5 seconds"),
+      )
 
       const continued = yield* run("call-continue", { description: "again", prompt: "more", sessionID: childID })
       expect(continued).toMatchObject({
@@ -428,10 +443,10 @@ describe("subagent worktrees", () => {
 
   it.live("keeps a worktree with uncommitted changes and says so", () =>
     Effect.gen(function* () {
-      const { sessions, run } = yield* setup
-      const result = yield* run("call-dirty", { description: "dirty draft", prompt: "draft", worktree: true })
-      expect(text(result)).toContain("1 uncommitted change in its worktree")
-      const owned = KeteWorktrees.owned(yield* sessions.get(outputSessionID(result.metadata)))
+      const { sessions, finish } = yield* setup
+      const { childID, report } = yield* finish("call-dirty", { description: "dirty draft", prompt: "draft", worktree: true })
+      expect(report).toContain("1 uncommitted change in its worktree")
+      const owned = KeteWorktrees.owned(yield* sessions.get(childID))
       expect(yield* Effect.promise(() => exists(path.join(owned!.root, "draft.txt")))).toBe(true)
     }),
   )
@@ -528,7 +543,7 @@ describe("subagent worktrees", () => {
       // Another session changes it: the first session's next write is refused until it reads again.
       yield* after("read", other.id, { path: "notes.md" })
       yield* Effect.promise(() => fs.writeFile(file, "two\n"))
-      yield* after("write", other.id, { path: "notes.md" }, { target: file })
+      yield* after("write", other.id, { path: "notes.md" })
       expect((yield* write(parent.id).pipe(Effect.flip)).message).toContain("changed since this session last read it")
       yield* write(other.id)
       yield* after("read", parent.id, { path: "notes.md" })
@@ -539,12 +554,8 @@ describe("subagent worktrees", () => {
       yield* after("edit", parent.id, { path: "notes.md" })
       yield* write(parent.id)
       yield* Effect.promise(() => fs.writeFile(file, "four\n"))
-      yield* after(
-        "patch",
-        parent.id,
-        { patchText: "" },
-        { applied: [{ type: "update", resource: "notes.md", target: file }] },
-      )
+      const patchText = "*** Begin Patch\n*** Update File: notes.md\n@@\n-three\n+four\n*** End Patch"
+      yield* after("patch", parent.id, { patchText })
       yield* write(parent.id)
     }),
   )
@@ -576,24 +587,25 @@ describe("subagent worktrees", () => {
   it.live('kete.subagents.worktree "background" isolates background subagents that may edit', () =>
     Effect.gen(function* () {
       const { sessions, run } = yield* setupWith({ kete: { subagents: { worktree: "background" } } })
-      const background = yield* run("call-auto", { description: "commit feature", prompt: "add", background: true })
+      const background = yield* run("call-auto", { description: "commit feature", prompt: "add" })
       const owned = () =>
         sessions.get(outputSessionID(background.metadata)).pipe(Effect.map((child) => KeteWorktrees.owned(child)))
       expect((yield* owned())?.branch).toStartWith("kete/agent-")
 
-      // Foreground subagents, and an explicit `worktree: false`, share the checkout.
-      const foreground = yield* run("call-fg", { description: "look", prompt: "read" })
-      expect(KeteWorktrees.owned(yield* sessions.get(outputSessionID(foreground.metadata)))).toBeUndefined()
-      const declined = yield* run("call-no", { description: "look", prompt: "read", background: true, worktree: false })
+      // A workflow step, whose caller waits for it, and an explicit `worktree: false` share the checkout.
+      const step = yield* run("call-step", { description: "look", prompt: "read" }).pipe(
+        Effect.provideService(KeteSubagentOutcome.Collector, yield* Deferred.make<KeteSubagentOutcome.Report>()),
+      )
+      expect(KeteWorktrees.owned(yield* sessions.get(outputSessionID(step.metadata)))).toBeUndefined()
+      const declined = yield* run("call-no", { description: "look", prompt: "read", worktree: false })
       expect(KeteWorktrees.owned(yield* sessions.get(outputSessionID(declined.metadata)))).toBeUndefined()
     }),
   )
 
   it.live("sweeps the clean worktree of a deleted subagent but keeps its branch's commits", () =>
     Effect.gen(function* () {
-      const { dir, sessions, parent, run, git } = yield* setup
-      const result = yield* run("call-sweep", { description: "commit feature", prompt: "add it", worktree: true })
-      const childID = outputSessionID(result.metadata)
+      const { dir, sessions, parent, finish, git } = yield* setup
+      const { childID } = yield* finish("call-sweep", { description: "commit feature", prompt: "add it", worktree: true })
       const owned = KeteWorktrees.owned(yield* sessions.get(childID))!
       yield* sessions.remove(childID)
 

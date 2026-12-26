@@ -52,7 +52,7 @@ Permission changes go through `ctx.permission.hook("evaluate", ...)`, ordered on
 existing rules, and only ever tighten or deny — never loosen an existing "ask"/"deny"
 into "allow": `permission-mode.ts:38-46` (comment at :3-5: "It only ever tightens"),
 `permission-ceiling.ts:118`. Tool behavior goes through `ctx.tool.hook("execute.before" |
-"execute.after", ...)`: `stale-write.ts:94-106` (before: reject a write over an unseen
+"execute.after", ...)`: `stale-write.ts` (before: reject a write over an unseen
 version; after: record what the session has seen), `session-move.ts:54` (before: check
 the target).
 
@@ -73,7 +73,7 @@ sit directly on the field (`Schema.isPattern`, `isMaxLength`), not validated sep
 
 No swallowed errors (CLAUDE.md §10). Recoverable tool failures return a typed error
 instead of throwing past the caller: `Tool.Error` (from `../../tool.js`) at
-`session-move.ts:61,75,93,95` and `stale-write.ts:102`; `ToolFailure` (from
+`session-move.ts:61,75,93,95` and `stale-write.ts`; `ToolFailure` (from
 `@opencode/ai`) at `workflows.ts:274,279` and `subagents.ts:22+`. Network/client errors
 get a dedicated class with a stable `code` for callers to switch on:
 `packages/util/src/kete/sync/client.ts:11-18` (`SyncError`, codes `network` |

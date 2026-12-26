@@ -11,6 +11,7 @@ import { Home } from "@/home/route"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useTabs } from "@/shell/tabs/tabs"
 import { homeAction } from "./home-action"
+import { currentHost } from "./ide-host"
 
 export function KeteHome() {
   const [search] = useSearchParams<{ view?: string }>()
@@ -21,8 +22,10 @@ export function KeteHome() {
 
   const action = createMemo(() => {
     const conn = home.server.focused()
+
     return homeAction({
       view: search.view,
+      embedded: currentHost() !== undefined,
       ready: tabs.ready(),
       server: conn ? ServerConnection.key(conn) : undefined,
       directory: home.project.newSession()?.worktree,
@@ -32,7 +35,9 @@ export function KeteHome() {
 
   createEffect(() => {
     const current = action()
+
     if (acted) return
+
     if (current.kind === "reuse") {
       acted = true
       tabs.select(current.tab)

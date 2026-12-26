@@ -120,6 +120,8 @@ export const Definitions = {
   "session.tab.close": keybind("<leader>w", "Close current session tab"),
   "session.tab.reopen": keybind("ctrl+shift+t", "Reopen last closed session tab"),
   "session.timeline": keybind("<leader>g", "Show session timeline"),
+  "session.find": keybind("<leader>f,super+f", "Find in session"),
+  "session.media.view": keybind("<leader>i", "View session media"),
   "session.fork": keybind("none", "Fork session from message"),
   "session.rename": keybind(RENAME_DEFAULT, "Rename session"), // kete_change (was ctrl+r; Ctrl+R searches prompt history)
   "session.delete": keybind("ctrl+d", "Delete session"),
@@ -182,14 +184,14 @@ export const Definitions = {
   "variant.next": keybind("alt+.", "Raise model variant"), // kete_change: kete/variant-step.tsx
   "variant.previous": keybind({ name: ",", meta: true }, "Lower model variant"), // kete_change: an object, since "," separates keys in a string
 
-  "session.page.up": keybind("pageup,ctrl+alt+b", "Scroll messages up by one page"),
-  "session.page.down": keybind("pagedown,ctrl+alt+f", "Scroll messages down by one page"),
+  "session.page.up": keybind("pageup,ctrl+alt+b,kppageup", "Scroll messages up by one page"),
+  "session.page.down": keybind("pagedown,ctrl+alt+f,kppagedown", "Scroll messages down by one page"),
   "session.line.up": keybind("ctrl+alt+y", "Scroll messages up by one line"),
   "session.line.down": keybind("ctrl+alt+e", "Scroll messages down by one line"),
   "session.half.page.up": keybind("ctrl+alt+u", "Scroll messages up by half page"),
   "session.half.page.down": keybind("ctrl+alt+d", "Scroll messages down by half page"),
-  "session.first": keybind("ctrl+g,home,alt+home", "Navigate to first message"),
-  "session.last": keybind("ctrl+alt+g,end", "Navigate to last message"),
+  "session.first": keybind("ctrl+g,home,alt+home,kphome", "Navigate to first message"),
+  "session.last": keybind("ctrl+alt+g,end,kpend", "Navigate to last message"),
   "session.message.next": keybind("none", "Navigate to next message"),
   "session.message.previous": keybind("none", "Navigate to previous message"),
   "session.message.user.next": keybind("none", "Navigate to next user message"),
@@ -260,6 +262,9 @@ export const Definitions = {
   "composer.shell.down": keybind("down", "Next shell"),
   "composer.shell.select": keybind("return", "View shell output"),
   "composer.shell.kill": keybind("ctrl+d", "Kill shell command"),
+  "composer.script.up": keybind("up", "Previous script"),
+  "composer.script.down": keybind("down", "Next script"),
+  "composer.script.cancel": keybind("ctrl+d", "Cancel script"),
   "composer.terminal.up": keybind("up,k", "Previous terminal"),
   "composer.terminal.down": keybind("down,j", "Next terminal"),
   "composer.terminal.select": keybind("return", "Select terminal"),
@@ -274,6 +279,7 @@ export const Definitions = {
   "dialog.prompt.submit": keybind("return", "Submit dialog prompt"),
   "dialog.integration.rename": keybind("ctrl+r", "Rename integration account"),
   "dialog.integration.delete": keybind("ctrl+d", "Delete integration account"),
+  "dialog.integration.copy": keybind("tab", "Copy authorization link"),
   "dialog.worktree.generate": keybind("tab", "Generate worktree name"),
   "dialog.move_session.new": keybind("ctrl+a", "New worktree"),
   "dialog.move_session.move": keybind("ctrl+m", "Move session to worktree"),
@@ -306,6 +312,10 @@ export const Definitions = {
   "which-key.page.down": keybind("ctrl+alt+pagedown", "Page which-key down"),
   "which-key.home": keybind("ctrl+alt+home", "Jump to first which-key binding"),
   "which-key.end": keybind("ctrl+alt+end", "Jump to last which-key binding"),
+
+  "media.pip.toggle": keybind("<leader>p", "Play or pause the picture-in-picture video"),
+  "media.pip.expand": keybind("<leader>o", "Open the picture-in-picture video in the media viewer"),
+  "media.pip.close": keybind("none", "Close the picture-in-picture video"),
 } satisfies Record<string, Definition>
 
 type KeybindName = keyof typeof Definitions
@@ -348,10 +358,11 @@ export function parse(keybinds: KeybindOverrides): Keybinds {
   const invalid = unknownKeys(keybinds)
   if (invalid.length) throw new Error(`Unrecognized keybind${invalid.length === 1 ? "" : "s"}: ${invalid.join(", ")}`)
   return Object.fromEntries(
-    Object.entries(Definitions).map(([name, item]) => [
-      name,
-      decodeBindingValue(keybinds[name as KeybindName] ?? item.default),
-    ]),
+    Object.entries(Definitions).map(([name, item]) => {
+      const value = decodeBindingValue(keybinds[name as KeybindName] ?? item.default)
+      // "none" inside an array disables that entry instead of becoming the key sequence n-o-n-e.
+      return [name, Array.isArray(value) ? value.filter((entry) => entry !== "none") : value]
+    }),
   ) as Keybinds
 }
 

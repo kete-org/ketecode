@@ -77,7 +77,7 @@ export const ceiling = Effect.fnUntraced(function* (
     const rules: Permission.Ruleset =
       agent === undefined
         ? [{ action: "*", resource: "*", effect: "deny" }]
-        : Permission.merge(agent.permissions, parent.value.permissions ?? [])
+        : [...agent.permissions, ...(parent.value.permissions ?? [])]
     // Deny rules win over saved approvals, as in Permission.evaluateInput.
     const own = decide(action, resources, rules)
     result = stricter(result, own === "deny" ? "deny" : decide(action, resources, [...rules, ...approved, ...policy]))

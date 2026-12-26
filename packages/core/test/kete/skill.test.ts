@@ -7,12 +7,20 @@ import { Document, Info } from "@opencode/schema/config"
 import { Effect, Layer, Stream } from "effect"
 import { SkillPlugin } from "@opencode/core/plugin/skill"
 import { KeteSkillPlugin } from "@opencode/core/kete/skill"
+import { Environment } from "@opencode/core/environment/index"
+import { Flag } from "@opencode/core/flag"
+import { Location } from "@opencode/core/location"
+import { AbsolutePath } from "@opencode/core/schema"
+import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Skill } from "@opencode/core/skill"
 import { testEffect } from "../lib/effect"
 import { host } from "../plugin/host"
 import reportSource from "../../src/kete/skill/report.md" with { type: "text" }
 
-const it = testEffect(AppNodeBuilder.build(Skill.node))
+const it = testEffect(AppNodeBuilder.build(LayerNode.group([Environment.node, Flag.node, Skill.node]), [
+    Config.node.replace(Config.testLayer()),
+    Location.node.replace(Location.boundNode({ directory: AbsolutePath.make("/project") })),
+  ]))
 const config = Layer.succeed(
   Config.Service,
   Config.Service.of({

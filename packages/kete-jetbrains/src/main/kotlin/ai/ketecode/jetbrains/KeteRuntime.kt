@@ -87,6 +87,8 @@ class KeteRuntime : Disposable {
     private var stopping = false
     private var events: EventStream? = null
     @Volatile private var accountChecked = 0L
+    /** The last account read without an error, to notice a sign-in or switch made in a terminal. */
+    @Volatile private var knownAccount: Account? = null
 
     /** Calls `listener` (on any thread) whenever status, account or attention change. */
     fun addListener(parent: Disposable, listener: () -> Unit) {
@@ -381,8 +383,8 @@ class KeteRuntime : Disposable {
         null
     }
 
-    /** Re-reads the account (`kete whoami`). Never on the EDT. */
-    fun refreshAccount() {
+    /** Re-reads the account (`kete whoami`); true when it is another one than was last read. Never on the EDT. */
+    fun refreshAccount(): Boolean {
         accountChecked = System.currentTimeMillis()
         account = try {
             val result = cli("whoami", "--format", "json", timeoutSeconds = 15)
@@ -391,13 +393,20 @@ class KeteRuntime : Disposable {
         } catch (error: Exception) {
             AccountState.Unknown(error.message ?: error.javaClass.simpleName)
         }
+        val known = knownAccount
+        (account as? AccountState.Known)?.let { knownAccount = it.account }
         changed()
+        val current = knownAccount
+        return known != null && current != null && !Accounts.same(known, current)
     }
 
     /** Re-reads the account when the IDE regains focus, at most every 30 s (it runs the binary). */
     fun refreshAccountIfStale() {
         if (System.currentTimeMillis() - accountChecked > 30_000)
-            ApplicationManager.getApplication().executeOnPooledThread { refreshAccount() }
+            ApplicationManager.getApplication().executeOnPooledThread {
+                // The running server read the old account when it started, so another one means a reload.
+                if (refreshAccount()) reloadConfig()
+            }
     }
 
     val signedIn: Boolean get() = (account as? AccountState.Known)?.account is Account.SignedIn

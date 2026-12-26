@@ -97,7 +97,6 @@ const startMock = (
     const captured: { handlers?: Handlers } = {}
     const emitted: Array<{ name: string; data: unknown }> = []
     const hooks = new Map<string, Array<(event: never) => Effect.Effect<void>>>()
-    const transforms: Array<(editor: never) => void> = []
     const ctx = host({
       rpc: Object.assign(
         () => {
@@ -114,24 +113,6 @@ const startMock = (
             }),
         },
       ) as unknown as PluginApi.Context["rpc"],
-      model: {
-        list: () => Effect.die("unused model.list"),
-        default: () => Effect.die("unused model.default"),
-        reload: () => Effect.die("unused model.reload"),
-        transform: (callback: (editor: never) => void) =>
-          Effect.sync(() => {
-            transforms.push(callback)
-            callback({
-              list: () =>
-                models.map((model) => ({
-                  providerID: model.providerID,
-                  id: model.id,
-                  capabilities: { tools: model.tools, input: ["text"], output: ["text"] },
-                })),
-            } as never)
-            return { dispose: Effect.void }
-          }),
-      } as unknown as PluginApi.Context["model"],
       session: {
         hook: ((name: string, callback: (event: never) => Effect.Effect<void>) =>
           Effect.sync(() => {
@@ -140,7 +121,15 @@ const startMock = (
           })) as unknown as PluginApi.Context["session"]["hook"],
       },
     })
-    yield* KeteLocalModels.make(options).effect(ctx)
+    const catalog = Layer.mock(Model.Service)({
+      get: (providerID, id) =>
+        Effect.succeed(
+          models
+            .filter((model) => model.providerID === providerID && model.id === id)
+            .map((model) => ({ capabilities: { tools: model.tools, input: ["text"], output: ["text"] } }) as never)[0],
+        ),
+    })
+    yield* KeteLocalModels.make(options).effect(ctx).pipe(Effect.provide(catalog))
     const status = () => (captured.handlers ? captured.handlers.status({}, undefined as never) : Effect.die("no handlers"))
     const run = (name: string, event: unknown) =>
       Effect.forEach(hooks.get(name) ?? [], (callback) => (callback as (event: unknown) => Effect.Effect<void>)(event), {
@@ -428,7 +417,7 @@ describe("KeteLocalModels tools", () => {
     }),
   )
 
-  it.live("follows the model list: a config override that reports tools:true (applied before this plugin sees the list) keeps tools", () =>
+  it.live("follows the model list: a config override that reports tools:true keeps tools", () =>
     Effect.gen(function* () {
       const mock = yield* startMock({}, [{ providerID: "vllm", id: "no-tools", tools: true }])
       const event = toolsEvent("vllm", "no-tools")
@@ -463,7 +452,7 @@ describe("KeteLocalModels rediscover", () => {
           const modelState = yield* Model.Service
           const rpc = yield* Rpc.Service
           const ollama = Provider.ID.make("ollama")
-          const pluginHost = yield* PluginHost.make(plugin)
+          const pluginHost = yield* PluginHost.make(plugin, "test")
           yield* makeOllama(server.url, "1 hour").effect(pluginHost)
           yield* KeteLocalModels.make({
             environment: { OLLAMA_HOST: server.url.replace("http://", "") },

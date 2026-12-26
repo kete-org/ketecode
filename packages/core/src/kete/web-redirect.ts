@@ -42,6 +42,7 @@ export const follow = <R extends Response, E1, E2, Q1, Q2, E3 = never, Q3 = neve
       })
       if (next.protocol !== "http:" && next.protocol !== "https:")
         return yield* Effect.fail(new RedirectError(`Redirect to a non-HTTP URL: ${next.protocol}`))
+      next.hash = "" // never sent, and would keep a rule for the exact URL from matching
       if (input.check) yield* input.check(next.toString())
       if (!approved.has(next.origin)) {
         yield* input.approve(next.toString())

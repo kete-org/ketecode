@@ -10,6 +10,8 @@ export type Account =
       readonly organization: string
       readonly platformURL: string
       readonly gatewayURL: string
+      /** Which key this sign-in made (its id, never the key); absent from an older CLI. */
+      readonly keyID?: string | undefined
       readonly storage: string
       readonly handConfigured: readonly string[]
     }
@@ -35,9 +37,16 @@ export function parseWhoami(stdout: string): Account {
     organization,
     platformURL: value.platform_url,
     gatewayURL: value.gateway_url,
+    keyID: typeof value.key_id === "string" ? value.key_id : undefined,
     storage: value.storage_description,
     handConfigured,
   }
+}
+
+/** Whether both are the same sign-in: every sign-in and organization switch makes a new key. */
+export function sameAccount(a: Account, b: Account) {
+  if (!a.signedIn || !b.signedIn) return a.signedIn === b.signedIn
+  return a.keyID === b.keyID && a.organization === b.organization && a.platformURL === b.platformURL
 }
 
 /** The authorize URL `kete login` prints on its own indented line. Only http(s) URLs to /cli/authorize. */

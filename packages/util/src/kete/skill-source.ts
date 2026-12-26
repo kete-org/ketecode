@@ -1,6 +1,5 @@
 // Where a skill installed with `kete skill add` comes from (cli/src/kete/skill-flow.ts): a git
-// repository or a local folder. A third kind (the skills marketplace) can be added to `Source`
-// without reshaping `add`. Credentials in a URL (`https://user:token@host/…`) are never printed,
+// repository, a local folder or the Kete marketplace. Credentials in a URL (`https://user:token@host/…`) are never printed,
 // stored or used as the policy resource: `display` and `policyResource` strip them.
 
 import { stat } from "node:fs/promises"
@@ -9,6 +8,7 @@ import path from "node:path"
 export type Source =
   | { readonly kind: "git"; readonly url: string }
   | { readonly kind: "local"; readonly path: string }
+  | { readonly kind: "marketplace"; readonly slug: string }
 
 export class SourceError extends Error {
   override readonly name = "SkillSource.SourceError"
@@ -26,17 +26,32 @@ const WINDOWS_RESERVED = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\.|$)/
 
 export const validName = (name: string) => NAME.test(name) && !name.endsWith(".") && !WINDOWS_RESERVED.test(name)
 
-/** A git URL, `owner/repo` (GitHub), or an existing local folder; throws SourceError otherwise. */
+const MARKETPLACE = "marketplace:"
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+/** A marketplace slug (docs/platform/marketplace-v1.md); it goes into a URL path. */
+export const validSlug = (slug: string) => slug.length <= 60 && SLUG.test(slug)
+
+/** `marketplace:<slug>` as a source, undefined for any other text; throws SourceError on a bad slug. */
+export function marketplace(text: string): (Source & { kind: "marketplace" }) | undefined {
+  if (!text.startsWith(MARKETPLACE)) return undefined
+  const slug = text.slice(MARKETPLACE.length)
+  if (!validSlug(slug)) throw new SourceError("a marketplace skill is written marketplace:<slug>, like marketplace:test-driven-development")
+  return { kind: "marketplace", slug }
+}
+
+/** A git URL, `owner/repo` (GitHub), `marketplace:<slug>`, or an existing local folder; throws SourceError otherwise. */
 export async function parse(input: string, cwd: string): Promise<Source> {
   const text = input.trim()
-  if (text === "" || text.startsWith("-")) throw new SourceError("the source must be a git URL, owner/repo, or a folder")
+  if (text === "" || text.startsWith("-")) throw new SourceError("the source must be a git URL, owner/repo, marketplace:<slug>, or a folder")
+  const published = marketplace(text)
+  if (published) return published
   if (/^(https|ssh):\/\//i.test(text) || SCP.test(text)) return { kind: "git", url: gitUrl(text) }
   const folder = path.resolve(cwd, text)
   const found = await stat(folder).catch(() => undefined)
   if (found?.isDirectory()) return { kind: "local", path: folder }
   if (found) throw new SourceError(`${folder} is not a folder`)
   if (HOSTED.test(text)) return { kind: "git", url: `https://github.com/${text}` }
-  throw new SourceError(`${text} is not a git URL, owner/repo, or an existing folder`)
+  throw new SourceError(`${text} is not a git URL, owner/repo, marketplace:<slug>, or an existing folder`)
 }
 
 /**
@@ -65,7 +80,8 @@ function strip(url: string) {
 }
 
 /** The source as shown or stored: no credentials. */
-export const display = (source: Source) => (source.kind === "git" ? strip(source.url) : source.path)
+export const display = (source: Source) =>
+  source.kind === "git" ? strip(source.url) : source.kind === "marketplace" ? `${MARKETPLACE}${source.slug}` : source.path
 
 const HOST_ALIASES: Record<string, string> = {
   "www.github.com": "github.com",
@@ -77,13 +93,13 @@ const HOST_ALIASES: Record<string, string> = {
 }
 
 /**
- * `host/path` for a git source (`github.com/acme/skills`), the folder's absolute path for a local one.
- * Lower-case throughout (GitHub-style hosts ignore case in owner and repo names, so a deny on
+ * `host/path` for a git source (`github.com/acme/skills`), the folder's absolute path for a local one,
+ * `marketplace:<slug>` for a marketplace one. A git source is lower-case throughout (GitHub-style hosts ignore case in owner and repo names, so a deny on
  * `github.com/evil/*` must also catch `Evil/repo`), with a trailing dot and the big hosts' `www.`/ssh
  * aliases folded. A raw IP still reads as itself, so write `skill.install` rules as an allow-list.
  */
 export function policyResource(source: Source) {
-  if (source.kind === "local") return source.path
+  if (source.kind !== "git") return display(source)
   const clean = (value: string) => value.replace(/^\/+/, "").replace(/\/+$/, "").replace(/\.git$/i, "").toLowerCase()
   const host = (value: string) => {
     const name = value.toLowerCase().replace(/\.+$/, "")

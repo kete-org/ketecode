@@ -95,10 +95,10 @@ verified-at: bfa438ef48
   (`internal.ts:330`) so repository config can never remove it — see the `permissions` card for the
   full `evaluate`-hook order this doesn't disturb (job mode's own plugin doesn't hook `evaluate` at
   all, only `mcp.transform`/`model.transform`).
-- Which model requests are checked, and where? Every one — `LayerNodePlatform.requestExecutor` is
-  replaced (`job-server.ts:96-98`) with `KeteJobRequest.layer(limits)`
-  (`packages/core/src/kete/job-request.ts:170`), which builds the real `@opencode/ai`
-  `RequestExecutor.layer` internally and wraps it. This is the only chokepoint that covers session
+- Which model requests are checked, and where? Every one — the HTTP client behind `@opencode/ai`
+  (`AIHttpClient`) is replaced (`packages/server/src/kete/job-server.ts`) with
+  `KeteJobRequest.layer(limits)` (`packages/core/src/kete/job-request.ts:151`), which checks and
+  rewrites each request as the last step before the network. This is the only chokepoint that covers session
   steps, compaction, title generation **and** `core/src/generate.ts`'s `Generate`, which bypasses
   session hooks entirely — the session `http.request`/`model.request` hooks can't fail
   (`plugin/hooks.ts:23-30`, `pitfalls.md` "Permissions and sessions"), so they can't enforce this.

@@ -27,6 +27,15 @@ describe("KeteSkillSource", () => {
     expect(KeteSkillSource.policyResource({ kind: "local", path: "/x/y" })).toBe("/x/y")
   })
 
+  test("marketplace:<slug> is a source of its own, whatever folders exist", async () => {
+    const source = await KeteSkillSource.parse("marketplace:test-driven-development", os.tmpdir())
+    expect(source).toEqual({ kind: "marketplace", slug: "test-driven-development" })
+    expect(KeteSkillSource.display(source)).toBe("marketplace:test-driven-development")
+    expect(KeteSkillSource.policyResource(source)).toBe("marketplace:test-driven-development")
+    for (const bad of ["", "../keys", "A", "a--b", "a/b", "a@1.0.0", "a?x", "a".repeat(61)])
+      await expect(KeteSkillSource.parse(`marketplace:${bad}`, os.tmpdir())).rejects.toThrow("marketplace:<slug>")
+  })
+
   test("pinned: only a full commit id", () => {
     expect(KeteSkillSource.pinned("a".repeat(40))).toBe(true)
     expect(KeteSkillSource.pinned("main")).toBe(false)

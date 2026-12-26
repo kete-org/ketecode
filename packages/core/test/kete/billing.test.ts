@@ -1,5 +1,5 @@
 import { afterEach, describe, expect } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { Effect, Queue, Stream } from "effect"
@@ -8,6 +8,7 @@ import { KeteBillingPlugin } from "@opencode/core/kete/billing"
 import type { Plugin } from "@opencode/plugin/effect"
 import type { SessionHttpResponse, SessionRetry } from "@opencode/plugin/effect/session"
 import { KeteAccount } from "@opencode/util/kete/account"
+import { KeteBilling } from "@opencode/util/kete/billing"
 import { it } from "../lib/effect"
 import { host } from "../plugin/host"
 
@@ -40,8 +41,12 @@ const start = (
     reply?: () => Response
     signedIn?: boolean
     sessions?: Session[]
-    answer?: boolean
+    /** "never": the question is left unanswered. */
+    answer?: boolean | "never"
+    models?: ReadonlyArray<Record<string, unknown>>
     environment?: Record<string, string>
+    /** Puts a folder where the cache file goes, so writing it fails. */
+    blockCache?: boolean
     config?: Parameters<typeof Config.testLayer>[0]
   } = {},
 ) =>
@@ -57,6 +62,8 @@ const start = (
           key,
         ),
       )
+    if (options.blockCache)
+      yield* Effect.promise(() => mkdir(KeteBilling.file(account.config, org), { recursive: true }))
     const sessions = new Map((options.sessions ?? [{ id: "ses_1" }]).map((session) => [session.id, session]))
     const hooks = new Map<string, { callback: (evt: never) => Effect.Effect<void>; providerID?: string }>()
     const emitted: Array<{ name: string; data: Record<string, unknown> }> = []
@@ -64,6 +71,7 @@ const start = (
     const switched: unknown[] = []
     const events = yield* Queue.unbounded<{ type: string }>()
     const fetches = { count: 0 }
+    const clock = { now }
     let status: () => Effect.Effect<unknown> = () => Effect.die("not registered")
     const ctx = host({
       rpc: Object.assign(() => Effect.die("unused"), {
@@ -78,7 +86,7 @@ const start = (
       }) as unknown as Plugin.Context["rpc"],
       event: { subscribe: () => Stream.fromQueue(events) } as unknown as Plugin.Context["event"],
       model: {
-        list: () => Effect.succeed({ data: [{ id: "claude-haiku-4-5", providerID: "kete", name: "Haiku" }] }),
+        list: () => Effect.succeed({ data: options.models ?? [model("claude-haiku-4-5", 1, 5), model("claude-sonnet-4-5", 3, 15)] }),
       } as unknown as Plugin.Context["model"],
       session: {
         get: (input: { sessionID: string }) => {
@@ -98,12 +106,14 @@ const start = (
           return options.reply?.() ?? Response.json(billing)
         },
       },
-      now: () => now,
+      now: () => clock.now,
+      balanceInterval: 20,
+      askTimeout: 20,
       environment: options.environment ?? {},
       ask: (input) =>
-        Effect.sync(() => {
+        Effect.suspend(() => {
           asked.push({ sessionID: input.sessionID, model: input.model })
-          return options.answer ?? false
+          return options.answer === "never" ? Effect.never : Effect.succeed(options.answer ?? false)
         }),
     })
       .effect(ctx)
@@ -137,8 +147,15 @@ const start = (
     const read = () => status().pipe(Effect.map((value) => value as Record<string, unknown>))
     const available = eventually(read(), (value) => value.available === true)
     const notices = () => emitted.filter((event) => event.name === "notice").map((event) => event.data)
-    return { hooks, notices, asked, switched, events, fetches, account, status: read, available, respond, retry }
+    return { hooks, notices, asked, switched, events, fetches, clock, account, status: read, available, respond, retry }
   })
+
+const model = (id: string, input: number, output: number, providerID = "kete") => ({
+  id,
+  providerID,
+  name: id,
+  cost: [{ input, output, cache: { read: 0, write: 0 } }],
+})
 
 const eventually = <A>(effect: Effect.Effect<A>, ready: (value: A) => boolean) =>
   Effect.gen(function* () {
@@ -163,25 +180,39 @@ const text = (response: Response) =>
 const LINK = "Top up or change your plan at https://kete.example/billing."
 
 describe("balance", () => {
-  it.live("status shows the fetched balance, then the gateway's newer one", () =>
+  it.live("status follows the platform's balance, never the gateway's figure after its hold", () =>
     Effect.gen(function* () {
-      const h = yield* start()
+      const platformBalance = { micros: 10_000_000 }
+      const h = yield* start({ reply: () => Response.json({ ...billing, balance_micros: platformBalance.micros }) })
       expect(yield* h.available).toEqual({ available: true, plan: "Pro", credits: "1,000", low: false, url: `${platform}/billing` })
-      yield* h.respond(ok("950.25"))
-      expect(yield* h.status()).toMatchObject({ credits: "950.25", low: false })
+      platformBalance.micros = 9_502_500
+      h.clock.now += 60_000
+      yield* h.respond(ok("120"))
+      expect(yield* eventually(h.status(), (value) => value.credits !== "1,000")).toMatchObject({ credits: "950.25", low: false })
+      expect(h.notices()).toEqual([])
       expect([...h.hooks.values()].map((hook) => hook.providerID)).toEqual(["kete", "kete"])
     }),
   )
 
   it.live("a low balance warns once per session, subagents included", () =>
     Effect.gen(function* () {
-      const h = yield* start({ sessions: [{ id: "ses_1" }, { id: "ses_child", parentID: "ses_1" }, { id: "ses_2" }] })
+      const platformBalance = { micros: 2_000_000 }
+      const h = yield* start({
+        sessions: [{ id: "ses_1" }, { id: "ses_child", parentID: "ses_1" }, { id: "ses_2" }],
+        reply: () => Response.json({ ...billing, balance_micros: platformBalance.micros }),
+      })
       yield* h.available
-      yield* h.respond(ok("200"))
+      // Exactly 20% isn't low, whatever the gateway holds back.
+      yield* h.respond(ok("0"))
+      yield* Effect.promise(() => Bun.sleep(60))
       expect(h.notices()).toEqual([])
-      yield* h.respond(ok("199.9"), { sessionID: "ses_child" })
-      yield* h.respond(ok("150"))
-      yield* h.respond(ok("140"), { sessionID: "ses_2" })
+      platformBalance.micros = 1_999_000
+      h.clock.now += 60_000
+      yield* h.respond(ok("0"), { sessionID: "ses_child" })
+      yield* h.respond(ok("0"))
+      yield* eventually(Effect.sync(h.notices), (notices) => notices.length === 1)
+      yield* h.respond(ok("0"), { sessionID: "ses_2" })
+      yield* eventually(Effect.sync(h.notices), (notices) => notices.length === 2)
       expect(h.notices().map((notice) => [notice.sessionID, notice.kind])).toEqual([
         ["ses_1", "low-balance"],
         ["ses_2", "low-balance"],
@@ -190,15 +221,81 @@ describe("balance", () => {
     }),
   )
 
+  it.live("many responses ask the platform once per interval, and once more after the last", () =>
+    Effect.gen(function* () {
+      const h = yield* start()
+      yield* h.available
+      h.clock.now += 60_000
+      for (let index = 0; index < 20; index++) yield* h.respond(ok("900"))
+      yield* eventually(Effect.sync(() => h.fetches.count), (count) => count === 2)
+      h.clock.now += 60_000
+      yield* eventually(Effect.sync(() => h.fetches.count), (count) => count === 3)
+      h.clock.now += 60_000
+      yield* Effect.promise(() => Bun.sleep(100))
+      expect(h.fetches.count).toBe(3)
+    }),
+  )
+
+  it.live("no warning on a balance the platform couldn't confirm", () =>
+    Effect.gen(function* () {
+      const down = { value: false }
+      const h = yield* start({
+        reply: () => (down.value ? new Response("{}", { status: 500 }) : Response.json({ ...billing, balance_micros: 1_000 })),
+      })
+      yield* h.available
+      down.value = true
+      h.clock.now += 60_000
+      yield* h.respond(ok("0.1"))
+      yield* eventually(Effect.sync(() => h.fetches.count), (count) => count >= 2)
+      yield* Effect.promise(() => Bun.sleep(20))
+      expect(h.notices()).toEqual([])
+      expect(yield* h.status()).toMatchObject({ available: true })
+    }),
+  )
+
+  it.live("an older cached copy never replaces a newer balance", () =>
+    Effect.gen(function* () {
+      const platformBalance = { micros: 9_000_000, down: false }
+      const h = yield* start({
+        reply: () =>
+          platformBalance.down ? new Response("{}", { status: 500 }) : Response.json({ ...billing, balance_micros: platformBalance.micros }),
+      })
+      yield* h.available
+      const file = KeteBilling.file(h.account.config, org)
+      const old = yield* Effect.promise(() => Bun.file(file).text())
+      platformBalance.micros = 5_000_000
+      h.clock.now += 60_000
+      yield* h.respond(ok("0"))
+      yield* eventually(h.status(), (value) => value.credits === "500")
+      yield* Effect.promise(() => Bun.write(file, old))
+      platformBalance.down = true
+      const before = h.fetches.count
+      h.clock.now += 60_000
+      yield* h.respond(ok("0"))
+      yield* eventually(Effect.sync(() => h.fetches.count), (count) => count > before)
+      yield* Effect.promise(() => Bun.sleep(20))
+      expect(yield* h.status()).toMatchObject({ credits: "500" })
+    }),
+  )
+
+  it.live("a cache that can't be written doesn't hide the balance", () =>
+    Effect.gen(function* () {
+      const h = yield* start({ blockCache: true })
+      expect(yield* h.available).toMatchObject({ credits: "1,000" })
+    }),
+  )
+
   it.live("no warning without an allowance, or without the header", () =>
     Effect.gen(function* () {
       const none = yield* start({ reply: () => Response.json({ ...billing, allowance_micros: 0 }) })
       yield* none.available
       yield* none.respond(ok("0.1"))
+      yield* Effect.promise(() => Bun.sleep(40))
       expect(none.notices()).toEqual([])
-      const absent = yield* start()
+      const absent = yield* start({ reply: () => Response.json({ ...billing, balance_micros: 1_000 }) })
       yield* absent.available
       yield* absent.respond(ok())
+      yield* Effect.promise(() => Bun.sleep(40))
       expect(absent.notices()).toEqual([])
     }),
   )
@@ -210,6 +307,8 @@ describe("balance", () => {
       yield* h.available
       yield* h.respond(ok("900"))
       yield* h.respond(ok("900"))
+      yield* eventually(Effect.sync(h.notices), (notices) => notices.length > 0)
+      yield* Effect.promise(() => Bun.sleep(60))
       expect(h.notices()).toEqual([
         { sessionID: "ses_1", kind: "plan-ending", message: "Your Week pass plan ends on 2026-12-22 and won't renew.", url: `${platform}/billing` },
       ])
@@ -262,6 +361,41 @@ describe("a refused request", () => {
       const message = yield* text(response)
       expect(message).toBe(`Your credit balance (12.5 credits) doesn't cover this request. ${LINK} Or switch to claude-haiku-4-5, which costs less.`)
       expect(h.notices()).toEqual([{ sessionID: "ses_1", kind: "credits-exhausted", message, url: `${platform}/billing` }])
+    }),
+  )
+
+  it.live("each refused turn is told, but one turn's parallel requests only once", () =>
+    Effect.gen(function* () {
+      const h = yield* start({ sessions: [{ id: "ses_1" }, { id: "ses_child", parentID: "ses_1" }] })
+      yield* h.available
+      yield* h.respond(refused())
+      yield* h.respond(refused(), { sessionID: "ses_child" })
+      expect(h.notices()).toHaveLength(1)
+      h.clock.now += 10 * 60_000
+      yield* h.respond(refused())
+      yield* h.respond(refused("kete_spend_limit_exceeded", {}))
+      expect(h.notices().map((notice) => notice.kind)).toEqual(["credits-exhausted", "credits-exhausted", "spend-limit"])
+    }),
+  )
+
+  it.live("another model is only suggested when it is known to cost less and can be chosen", () =>
+    Effect.gen(function* () {
+      const cases = [
+        { models: [model("claude-haiku-4-5", 3, 15), model("claude-sonnet-4-5", 3, 15)] },
+        { models: [model("claude-haiku-4-5", 1, 20), model("claude-sonnet-4-5", 3, 15)] },
+        { models: [{ id: "claude-haiku-4-5", providerID: "kete", cost: [] }, model("claude-sonnet-4-5", 3, 15)] },
+        { models: [model("claude-haiku-4-5", 1, 5, "anthropic"), model("claude-sonnet-4-5", 3, 15)] },
+        { request: { agentHeader: true } },
+      ]
+      for (const item of cases) {
+        const h = yield* start({ answer: true, models: item.models })
+        yield* h.available
+        expect(yield* text(yield* h.respond(refused(), item.request))).toBe(
+          `Your credit balance (12.5 credits) doesn't cover this request. ${LINK}`,
+        )
+        expect(yield* h.retry()).toEqual({ retry: false })
+        expect(h.asked).toEqual([])
+      }
     }),
   )
 
@@ -322,6 +456,17 @@ describe("continuing on the cheaper model", () => {
       expect(yield* no.retry()).toEqual({ retry: false })
       expect(no.asked).toHaveLength(1)
       expect(no.switched).toEqual([])
+    }),
+  )
+
+  it.live("a question nobody answers ends the turn instead of blocking it", () =>
+    Effect.gen(function* () {
+      const h = yield* start({ answer: "never" })
+      yield* h.available
+      yield* h.respond(refused())
+      expect(yield* h.retry()).toEqual({ retry: false })
+      expect(h.asked).toHaveLength(1)
+      expect(h.switched).toEqual([])
     }),
   )
 

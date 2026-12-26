@@ -7,6 +7,7 @@ import os from "node:os"
 import path from "node:path"
 import { Effect, Option } from "effect"
 import { Agent } from "@opencode/core/agent"
+import { Config } from "@opencode/core/config"
 import { KetePermissionMode } from "@opencode/core/kete/permission-mode"
 import { KeteSandbox } from "@opencode/core/kete/sandbox"
 import { KeteSandboxActions } from "@opencode/core/kete/sandbox/actions"
@@ -335,5 +336,45 @@ describe("sandboxed environment", () => {
     expect(without.SSH_AUTH_SOCK).toBeUndefined()
     expect(without.DBUS_SESSION_BUS_ADDRESS).toBeUndefined()
     expect(KeteSandbox.environment(env, "/t", true).SSH_AUTH_SOCK).toBe("/tmp/agent.sock")
+  })
+})
+
+describe("a command that runs on another machine", () => {
+  const prepare = (mode: string, work = false) => {
+    const asked: Array<{ action: string; reason?: string }> = []
+    const invocation = { cwd: "/work/repo", env: {} }
+    const metadata: Record<string, unknown> = {}
+    if (work) KeteSandboxActions.markWork(metadata)
+    KeteSandbox.remember(invocation, metadata)
+    const folder = "/home/me/kete"
+    const result = Effect.gen(function* () {
+      const sandbox = KeteSandbox.make({
+        config: yield* Config.Service,
+        global: { home: "/home/me", config: GLOBAL, data: folder, cache: folder, state: folder, log: folder, bin: folder, tmp: folder, repos: folder },
+        location: { workspace: "/work/repo", directory: "/work/repo", projectID: "p" },
+        shellDirectory: folder,
+        env: { [KeteSandboxSettings.variable]: mode },
+      })
+      return yield* sandbox.prepare(invocation, "ses_x", undefined, (input) => Effect.sync(() => void asked.push(input)), false)
+    }).pipe(Effect.provide(Config.testLayer()), Effect.runPromise)
+    return { asked, result }
+  }
+
+  test("isn't wrapped in this computer's sandbox: it counts as unavailable, which is checked as sandbox_off", async () => {
+    const { asked, result } = prepare("auto")
+    expect((await result).outcome).toMatchObject({ kind: "unsandboxed", reason: "unavailable" })
+    expect(asked).toEqual([{ action: "sandbox_off", reason: "unavailable" }])
+  })
+
+  test("is refused when the sandbox is required", async () => {
+    const { asked, result } = prepare("required")
+    await expect(result).rejects.toThrow("another machine")
+    expect(asked).toEqual([])
+  })
+
+  test("is refused in a Work session", async () => {
+    const { asked, result } = prepare("auto", true)
+    await expect(result).rejects.toThrow(KeteSandbox.workRefusal)
+    expect(asked).toEqual([])
   })
 })

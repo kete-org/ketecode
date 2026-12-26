@@ -321,7 +321,7 @@ export const apply = Effect.fnUntraced(function* (
   // The rules the permission service used, to tell a catch-all allow from an explicit or saved one.
   const info = Option.getOrUndefined(session)
   const agent = yield* lookup.agent(event.agent ?? info?.agent)
-  const configured = Permission.merge(agent?.permissions ?? [], info?.permissions ?? [])
+  const configured = [...(agent?.permissions ?? []), ...(info?.permissions ?? [])]
   const approved = yield* lookup.approved
   const all = [...configured, ...approved]
   const roots = lookup.protectedRoots ?? []

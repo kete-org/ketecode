@@ -521,11 +521,18 @@ the same PR.
 - **Relies on:** the platform returning `/shares/{id}` as `url` on a link re-share (the runtime keeps the original link in its record); `share_disabled`/`share_link_not_allowed` error codes.
 - **Change rule:** additive only; client, snapshot, mirror doc and `docs/sharing.md` change together. See card `session-share`.
 
-## 6j. Billing v1 (`GET /api/v1/billing`) and the gateway's credit refusals
+## 6j. Marketplace skills v1 (`/api/v1/marketplace/skills`)
+
+- **Doc:** `docs/platform/marketplace-v1.md` (an exact copy of the platform's `docs/contracts/marketplace-v1.md`; update both together).
+- **Client:** `packages/util/src/kete/marketplace.ts` (`skill`, `files`, `MarketplaceError`), used only by `kete skill`. The search route isn't called. Account key only (a job key gets 403), no redirects, 30 s, responses up to 8 MiB.
+- **Relies on:** `content_hash` = SHA-256 of canonical JSON over the raw `definition`, `requirements` and each file's path, flag and SHA-256; `definition.instructions` being SKILL.md's body, so the client adds `name` and `description` (from `summary`) itself; `policy` being anything but `allowed` meaning no files.
+- **Change rule:** additive only; unknown fields are ignored but still hashed.
+
+## 6k. Billing v1 (`GET /api/v1/billing`) and the gateway's credit refusals
 
 - **Doc:** `docs/platform/billing-v1.md`; the platform's source is `packages/shared/src/api/v1/billing.ts` there.
 - **Client:** `packages/util/src/kete/billing.ts` (lenient decode; account key only, no redirects, 15 s). 404 = pricing off, hide everything.
-- **Gateway:** `x-kete-credits-remaining` (decimal credits, after the request's hold) and the refusals `kete_credits_exhausted` and `kete_spend_limit_exceeded` in `x-kete-error-code`, with `suggested_model`, `balance_credits` and `topup_url` in the error (`packages/core/src/kete/billing.ts`). There is no fallback header: continuing on another model is a new request naming that model.
+- **Gateway:** `x-kete-credits-remaining` (decimal credits, after the request's worst-case hold, so only a prompt to read the balance again) and the refusals `kete_credits_exhausted` and `kete_spend_limit_exceeded` in `x-kete-error-code`, with `suggested_model`, `balance_credits` and `topup_url` in the error (`packages/core/src/kete/billing.ts`). `suggested_model` is a free or efficient model of the same provider, not compared with the refused one, so the runtime checks the prices. There is no fallback header: continuing on another model is a new request naming that model.
 - **Change rule:** additive only; an absent entitlement means "not limited here". See card `billing`.
 
 ## 6k. Organizations v1 (`GET /api/v1/organizations`)
@@ -548,12 +555,12 @@ the same PR.
   (`packages/util/src/kete/sync/skills.ts:36-42`).
 
 - `<config>/skills.lock.json` and `<project>/.kete/skills.lock.json` (`skill-lock.ts` v1) — written only by
-  `kete skill add|update|remove`: `{version: 1, skills: {<name>: {source, path?, ref?, commit?, files:
+  `kete skill add|update|remove`: `{version: 1, skills: {<name>: {source, path?, ref?, commit?, version?, files:
   {<relative path>: sha256}, installedAt}}}` (`packages/util/src/kete/skill-lock.ts:11-22`). Additive-only
   changes within v1; a file with another version is refused, never rewritten. User skills live in
   `skills/<name>/` beside it; synced org skills (above) stay under `managed/`.
 - Policy action `skill.install` (runtime-evaluated policy action, like `edit`/`shell`): resource is
-  `host/path` (lower-case, `www.` folded) for a git source or the absolute folder path for a local one
+  `host/path` (lower-case, `www.` folded) for a git source `marketplace:<slug>` for a marketplace one, or the absolute folder path for a local one
   (`packages/util/src/kete/skill-source.ts:74`). Evaluated by the **CLI** (`cli/src/kete/skill-flow.ts:132`)
   with the synced policies from the cache; effect `deny` refuses, `ask` asks even with `--yes`. Not yet
   in the platform's `docs/platform/sync-v1.md`; the platform must accept the action name in policy rules.

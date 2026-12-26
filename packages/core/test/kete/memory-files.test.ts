@@ -7,6 +7,7 @@ import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { Bus } from "@opencode/core/bus"
 import { Config } from "@opencode/core/config"
 import { ConfigInstructionPlugin } from "@opencode/core/config/plugin/instruction"
+import { Environment } from "@opencode/core/environment/index"
 import { FileAccess } from "@opencode/core/file-access"
 import { Watcher } from "@opencode/core/filesystem/watcher"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
@@ -101,7 +102,7 @@ const scenario = (
         const watcher = Watcher.testLayer
         const layer = Layer.mergeAll(
           AppNodeBuilder.build(
-            LayerNode.group([InstructionDiscovery.node, Bus.node, FSUtil.node, Global.node, Location.node, Watcher.node]),
+            LayerNode.group([InstructionDiscovery.node, Bus.node, Environment.node, FSUtil.node, Global.node, Location.node, Watcher.node]),
             [
               InstructionDiscovery.node.replace(
                 InstructionDiscovery.configured({ project: input.project, global: input.global }),
@@ -150,6 +151,7 @@ const scenario = (
           Layer.succeed(
             SessionInstructions.Service,
             SessionInstructions.Service.of({
+              discover: () => Effect.die("unused"),
               load: (request) => Effect.sync(() => void loads.push([...request.paths])),
             }),
           ),

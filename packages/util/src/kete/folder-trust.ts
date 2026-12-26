@@ -101,7 +101,22 @@ export function guardedKeys(document: unknown): string[] {
 /** Top-level keys whose value is held back whole (job list and runtime additions). */
 export const JOB_GUARDED = ["providers", "provider", "mcp", "plugins", "plugin", "enterprise", "share", "autoshare"] as const
 export const KETE_GUARDED = ["integrations", "platform", "unattended", "hooks"] as const
-export const RUNTIME_GUARDED = [...JOB_GUARDED, "formatter", "shell", "worktree"] as const
+export const RUNTIME_GUARDED = [...JOB_GUARDED, "formatter", "shell", "worktree", "identities"] as const
+/** `experimental` settings that reach past the project, so a project can't switch them on before trust: other
+ * machines and the relays that connect them, the user's other sessions and shared memory, company sign-ins and token
+ * commands, stored secrets, OpenCode Console, the runtime's own API, or every flag at once. */
+export const EXPERIMENTAL_GUARDED = [
+  "all_flags",
+  "machines",
+  "machine_relays",
+  "browser_stream_tunnel",
+  "home_memory",
+  "sqlite_fts",
+  "identities",
+  "env_secrets",
+  "console_watches",
+  "opencode_api",
+] as const
 /** Raw keys that carry permission rules: native, and the v1 forms config/normalize.ts migrates. */
 export const PERMISSION_KEYS = ["permissions", "permission", "tools"] as const
 /** Raw keys holding agents (native, and v1). */
@@ -122,6 +137,15 @@ function exempt(key: string, value: unknown): boolean {
   if (key === "autoshare") return value === false
   if (key === "formatter") return value === false
   return false
+}
+
+/** The guarded `experimental` settings a document sets. One that only switches a feature off is exempt, except
+ * `env_secrets` (off also stops scrubbing secrets from output) and `machine_relays` (`false` changes the connection). */
+export function guardedExperimental(value: unknown): Array<(typeof EXPERIMENTAL_GUARDED)[number]> {
+  if (!isRecord(value)) return []
+  return EXPERIMENTAL_GUARDED.filter(
+    (key) => value[key] !== undefined && (value[key] !== false || key === "env_secrets" || key === "machine_relays"),
+  )
 }
 
 /** Whether an `instructions` entry reaches outside the project (core/src/config/plugin/instruction.ts): a URL
@@ -199,6 +223,8 @@ export function guardedValues(document: unknown): Record<string, unknown> {
   for (const key of PROVIDER_LIST_KEYS) if (key in document) found[key] = document[key]
   const policy = policies(document)
   if (policy !== undefined) found["experimental.policies"] = policy
+  for (const key of guardedExperimental(document.experimental))
+    found[`experimental.${key}`] = (document.experimental as Record<string, unknown>)[key]
   if (document.policies !== undefined) found.policies = document.policies
   if (document.instructions !== undefined) found.instructions = document.instructions
   for (const group of AGENT_KEYS) {
@@ -295,12 +321,13 @@ export function describeRule(rule: Rule, where?: string): string {
 export function runtimeGuarded(document: unknown): string[] {
   if (!isRecord(document)) return []
   const found = guardedKeys(document)
-  for (const key of ["formatter", "shell", "worktree"]) if (key in document && !exempt(key, document[key])) found.push(key)
+  for (const key of ["formatter", "shell", "worktree", "identities"]) if (key in document && !exempt(key, document[key])) found.push(key)
   if ("skills" in document && remoteSkills(document.skills).length > 0) found.push("skills")
   if ("references" in document && gitReferences(document.references).length > 0) found.push("references")
   if (enabledProviders(document).length > 0) found.push("enabled_providers")
   if (allowPolicies(policies(document)).length > 0) found.push("experimental.policies")
   if (allowPolicies(document.policies).length > 0) found.push("policies")
+  found.push(...guardedExperimental(document.experimental).map((key) => `experimental.${key}`))
   if (outsideInstructions(document.instructions).length > 0) found.push("instructions")
   for (const key of PERMISSION_KEYS)
     if (key in document && rawRules(key, document[key]).some((rule) => rule.effect === "allow")) found.push(key)
@@ -464,6 +491,18 @@ export function describe(document: unknown): string[] {
   for (const policy of [...allowPolicies(policies(document)), ...allowPolicies(document.policies)])
     items.push(`policy: ${shown(policy.action)} ${shown(policy.resource)} → ${safe(policy.effect)}`)
   for (const source of outsideInstructions(document.instructions)) items.push(`instructions: ${shown(source)}`)
+  if ("identities" in document) {
+    const identities = isRecord(document.identities) ? Object.entries(document.identities) : []
+    if (identities.length === 0) items.push("identities")
+    for (const [name, identity] of identities)
+      items.push(
+        isRecord(identity) && identity.command !== undefined
+          ? `identity ${shown(name)}: runs ${shown(identity.command)}`
+          : `identity ${shown(name)}: signs in at ${shown(isRecord(identity) ? identity.issuer : identity)}`,
+      )
+  }
+  for (const key of guardedExperimental(document.experimental))
+    items.push(`experimental.${key}: ${shown((document.experimental as Record<string, unknown>)[key])}`)
   return items
 }
 

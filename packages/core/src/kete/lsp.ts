@@ -31,11 +31,12 @@ import path from "path"
 import type { Context as PluginContext } from "@opencode/plugin/effect/plugin"
 import { Global } from "@opencode/util/global"
 import { KeteJobMode } from "@opencode/util/kete/job-mode"
-import { Effect, Exit, Option, Predicate, Queue, Scope, Stream } from "effect"
+import { Effect, Exit, Option, Queue, Scope, Stream } from "effect"
 import { ChildProcess } from "effect/process"
 import { Config } from "../config.js"
 import { Environment } from "../environment/index.js"
 import { FileAccess } from "../file-access.js"
+import { KeteTouchedFiles } from "./touched-files.js"
 import { Location } from "../location.js"
 import { Shell } from "../shell.js"
 import type { Agent } from "../agent.js"
@@ -61,31 +62,6 @@ export const MAX_FILES_PER_EDIT = 10
 export const MAX_FILE_BYTES = 2 * 1024 * 1024
 
 export const editTools: ReadonlySet<string> = new Set(["edit", "write", "patch"])
-
-const stringField = (input: unknown, field: string) =>
-  Predicate.isObject(input) && Predicate.hasProperty(input, field) && typeof input[field] === "string"
-    ? input[field]
-    : undefined
-
-/** The files an edit tool's call touched, as the tool reported or was asked them (paths as given). */
-export function touched(tool: string, input: unknown, output: unknown): { readonly absolute: string[]; readonly relative: string[] } {
-  if (tool === "write") {
-    const target = stringField(output, "target")
-    return { absolute: target ? [target] : [], relative: [] }
-  }
-  if (tool === "patch") {
-    const applied = Predicate.isObject(output) && Array.isArray(output.applied) ? output.applied : []
-    return {
-      absolute: applied.map((item) => stringField(item, "target")).filter((value): value is string => value !== undefined),
-      relative: [],
-    }
-  }
-  if (tool === "edit") {
-    const file = stringField(input, "path")
-    return { absolute: [], relative: file ? [file] : [] }
-  }
-  return { absolute: [], relative: [] }
-}
 
 /** How a server process is started: the program and arguments, possibly wrapped by the sandbox. */
 export interface Launch {
@@ -509,19 +485,19 @@ export function make(deps: Deps = {}) {
         return result
       }
 
-      const resolveRelative = (file: string) =>
+      // Servers run beside this location's files, so a file in another environment is left alone.
+      const resolveLocal = (file: string) =>
         access.resolve({ path: file, kind: "file" }).pipe(
-          Effect.map((target): string | undefined => target.absolute),
+          Effect.map((target) => (target.environment.id === environment.id ? target.absolute : undefined)),
           Effect.catch(() => Effect.succeed(undefined)),
         )
 
       yield* ctx.tool.hook("execute.after", (event) =>
         Effect.gen(function* () {
           if (event.status !== "completed" || !editTools.has(event.tool)) return
-          const files = touched(event.tool, event.input, event.result.output)
-          const absolute = [...files.absolute]
-          for (const file of files.relative) {
-            const resolved = yield* resolveRelative(file)
+          const absolute: string[] = []
+          for (const file of KeteTouchedFiles.from(event.tool, event.input)) {
+            const resolved = yield* resolveLocal(file.path)
             if (resolved) absolute.push(resolved)
           }
           const unique = [...new Set(absolute)].slice(0, MAX_FILES_PER_EDIT)

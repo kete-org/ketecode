@@ -123,6 +123,19 @@ class AccountsTest {
     }
 
     @Test
+    fun `a sign-in or switch in a terminal is another account, even to an organization of the same name`() {
+        fun whoami(key: String, name: String = "Acme") = Accounts.parseWhoami(
+            """{"signed_in":true,"organization":{"id":"o","name":"$name"},"platform_url":"https://p","gateway_url":"https://g","key_id":"$key","storage_description":"Keychain"}""",
+        )
+        val signedOut = Account.SignedOut(emptyList())
+        assertEquals(true, Accounts.same(whoami("k"), whoami("k")))
+        assertEquals(true, Accounts.same(signedOut, Account.SignedOut(listOf("kete"))))
+        assertEquals(false, Accounts.same(whoami("k"), whoami("k2")))
+        assertEquals(false, Accounts.same(whoami("k"), whoami("k", "Other")))
+        assertEquals(false, Accounts.same(whoami("k"), signedOut))
+    }
+
+    @Test
     fun `finds the authorize URL and the last line`() {
         assertEquals("https://portal.example/cli/authorize?code=1", Accounts.authorizeURL("Open this link:\n   https://portal.example/cli/authorize?code=1\nwaiting"))
         assertNull(Accounts.authorizeURL("javascript:alert(1)//cli/authorize\nhttps://portal.example/other"))

@@ -27,6 +27,7 @@ const within = (child: string, parent: string) => child === parent || child.star
  */
 export function args(policy: Policy, cwd: string): string[] {
   // --new-session: no controlling terminal to inject keystrokes into (TIOCSTI), defence in depth.
+  // --die-with-parent follows the *thread* that starts bwrap, not the process: see KeteSandboxPlans.forDaemon.
   const out: string[] = ["--die-with-parent", "--new-session", "--unshare-pid", "--unshare-ipc"]
   if (!policy.network) out.push("--unshare-net")
   out.push("--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc")

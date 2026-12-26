@@ -88,7 +88,11 @@ export function useKeteSetup() {
         config.some((entry) => entry.type === "document" && entry.info.model !== undefined) ||
         local.model.recent().length > 0 ||
         local.model.favorite().length > 0
-      const provider = hasConnectedProvider(integrations)
+      const provider = hasConnectedProvider({
+        integrations,
+        providers: data.location.provider.list(location.ref) ?? [],
+        models: data.location.model.list(location.ref) ?? [],
+      })
       // Nothing to ask the runtime when setup is already done, a provider is connected or a model is chosen.
       if (!KeteSetup.shouldShow({ done: state.done(), connected: provider, hasModel })) return setDecided(true)
       client.api.rpc
@@ -177,9 +181,9 @@ export function KeteSetupDialog() {
   function ownKey() {
     setup.dialog.replace(() => (
       <DialogIntegration
-        onConnected={(providerID) => {
+        onConnected={(integrationID) => {
           void setup.state.mark()
-          setup.dialog.replace(() => <DialogModel providerID={providerID} />)
+          setup.dialog.replace(() => <DialogModel integrationID={integrationID} />)
         }}
       />
     ))

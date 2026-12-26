@@ -17,7 +17,7 @@ import { expect } from "bun:test"
 import { App } from "@opencode/core/app"
 import { Bus } from "@opencode/core/bus"
 import { Database } from "@opencode/core/database/database"
-import { llmClient } from "@opencode/core/effect/app-node-platform"
+import { aiClient } from "@opencode/core/effect/app-node-platform"
 import { Watcher } from "@opencode/core/filesystem/watcher"
 import { ModelsDev } from "@opencode/core/models-dev"
 import { SessionRunnerModel } from "@opencode/core/session/runner/model"
@@ -28,9 +28,9 @@ import { Global } from "@opencode/util/global"
 import { KeteToolHelperProtocol as Protocol } from "@opencode/util/kete/tool-helper-protocol"
 import { Context, Effect, Layer } from "effect"
 import { HttpEffect, HttpRouter, HttpServer } from "effect/http"
-import { LanguageModel, LLMClient } from "../../../ai/src/effect"
-import { OpenAIChat } from "../../../ai/src/protocols/openai-chat"
-import { TestLLM } from "../../../ai/src/testing"
+import { LanguageModel } from "../../../ai/src/effect"
+import { ChatCompletions } from "../../../ai/src/apis"
+import { TestAI, TestLLM } from "../../../ai/src/testing"
 import { initRepo } from "../../../core/test/fixture/git"
 import { tmpdirScoped } from "../../../core/test/fixture/tmpdir"
 import { it } from "../../../core/test/lib/effect"
@@ -84,7 +84,7 @@ const setup = Effect.fn(function* (input: {
   const llm = yield* TestLLM.Test.pipe(Effect.provide(TestLLM.testLayer()))
   yield* llm.always(TestLLM.text("(untitled)", "fallback"))
   const model = SessionRunnerModel.resolved(
-    LanguageModel.make({ id: "job-model", provider: "test", route: OpenAIChat.route }),
+    LanguageModel.make({ id: "job-model", provider: "test", api: ChatCompletions.with({ baseURL: "https://api.test/v1", metadataKey: "openai" }) }),
     {
       capabilities: { tools: true, input: ["text"], output: ["text"] },
       limit: { context: 200_000, output: 8_192 },
@@ -117,8 +117,8 @@ const setup = Effect.fn(function* (input: {
     App.node.replace(App.node),
     ModelsDev.node.replace(ModelsDev.configured({ fetch: false })),
     Watcher.node.replace(Watcher.configured({ enabled: false })),
-    llmClient.replace(Layer.succeed(LLMClient.Service, llm)),
-    SessionRunnerModel.node.replace(Layer.succeed(SessionRunnerModel.Service, { resolve: () => Effect.succeed(model) })),
+    aiClient.replace(TestAI.layer(llm)),
+    SessionRunnerModel.node.replace(Layer.succeed(SessionRunnerModel.Service, { select: (session) => Effect.fail(new SessionRunnerModel.ModelNotSelectedError({ sessionID: session.id })), resolve: () => Effect.succeed(model) })),
     // Job mode passed explicitly, as an override — this test never touches process.env.
     ...(input.jobMode
       ? KeteJobServer.replacements(

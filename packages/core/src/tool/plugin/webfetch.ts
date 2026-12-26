@@ -35,9 +35,7 @@ export const Input = Schema.Struct({
 })
 
 const Output = Schema.Struct({
-  url: Schema.String,
   contentType: Schema.String,
-  format: Input.fields.format,
   output: Schema.String,
 })
 type Format = (typeof Input.Type)["format"]
@@ -73,6 +71,8 @@ const request = (url: string, format: Format, userAgent = openCodeUserAgent) =>
 
 const assertHttpUrl = (url: URL) => {
   if (url.protocol !== "http:" && url.protocol !== "https:") throw new Error("URL must use http:// or https://")
+  // Rules match the URL, so `https://user@evil.com` would slip past a rule for `https://evil.com/*`.
+  if (url.username || url.password) throw new Error("URL must not include credentials")
 }
 
 export const MAX_REDIRECTS = KeteWebRedirect.MAX_REDIRECTS // kete_change: the limit KeteWebRedirect.follow applies
@@ -117,7 +117,6 @@ const collectBody = (response: HttpClientResponse.HttpClientResponse) =>
     () => new Error(`Response too large (exceeds ${MAX_RESPONSE_BYTES} byte limit)`),
   )
 
-const mimeFrom = (contentType: string) => contentType.split(";", 1)[0]?.trim().toLowerCase() ?? ""
 const isImageAttachment = (mime: string) =>
   mime.startsWith("image/") && mime !== "image/svg+xml" && mime !== "image/vnd.fastbidsheet"
 const convert = (content: string, contentType: string, format: Format) => {
@@ -143,25 +142,26 @@ export const Plugin = {
           output: Output,
           execute: (input, context) =>
             Effect.gen(function* () {
+              // Rules match the URL as written. The fragment is never sent, and would keep a rule for the exact
+              // URL from matching.
+              const url = input.url.split("#")[0]
               yield* Effect.try({
-                try: () => assertHttpUrl(new URL(input.url)),
+                try: () => assertHttpUrl(new URL(url)),
                 catch: (error) => error,
               })
 
               yield* permission.assert({
                 action: name,
-                resources: [input.url],
-                save: KeteWebHost.savePatterns(input.url), // kete_change: "Always allow" covers this host, not every URL
+                resources: [url],
+                save: Permission.site(url),
                 metadata: input,
-                sessionID: context.sessionID,
-                agent: context.agent,
-                source: { type: "tool", messageID: context.messageID, id: context.id },
+                ...Permission.invocation(context),
               })
 
               // kete_change start: redirects to another origin ask first (kete/web-redirect.ts)
               const fetchChecked = (userAgent?: string) =>
                 KeteWebRedirect.follow({
-                  url: input.url,
+                  url,
                   check: (url) =>
                     permission.assertNotDenied({
                       action: name,
@@ -199,7 +199,7 @@ export const Plugin = {
                 )
                 // kete_change end
                 const contentType = response.headers["content-type"] || ""
-                const mime = mimeFrom(contentType)
+                const mime = Mime.essence(contentType)
                 if (isImageAttachment(mime))
                   return yield* Effect.fail(new Error(`Unsupported fetched image content type: ${mime}`))
                 if (!Mime.isTextual(mime))
@@ -216,13 +216,7 @@ export const Plugin = {
                 try: () => convert(content, contentType, input.format),
                 catch: (error) => error,
               })
-              const result = {
-                url: input.url,
-                contentType,
-                format: input.format,
-                output,
-              }
-              return { output: result, content: result.output, metadata: { contentType: result.contentType } }
+              return { output: { contentType, output }, content: output, metadata: { contentType } }
             }).pipe(Effect.mapError((error) => new ToolFailure({ message: `Unable to fetch ${input.url}`, error }))),
         }),
       )

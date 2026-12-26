@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, readFile, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { KeteAccount } from "@opencode/util/kete/account"
@@ -103,6 +103,14 @@ describe("refresh", () => {
       expect(outcome.error.message).not.toContain("\u001b")
     }
     expect((await KeteBilling.load(options))?.cached.billing?.plan.name).toBe("Pro")
+  })
+
+  test("a cache that can't be written still gives the answer, and says so", async () => {
+    const options = await account()
+    await mkdir(KeteBilling.file(options.config, org), { recursive: true })
+    const outcome = await KeteBilling.refresh({ ...options, fetch: answer(() => Response.json(billing())).fetch, now })
+    expect(outcome).toMatchObject({ kind: "ok", cached: { billing: { balance_micros: 12_345_600 } } })
+    expect(outcome.kind === "ok" && outcome.unsaved).toBeTruthy()
   })
 
   test("signed out: no request", async () => {

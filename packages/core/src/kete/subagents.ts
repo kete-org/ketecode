@@ -1,9 +1,8 @@
 // Controls for subagents, configured under `kete.subagents`:
 //
 // - Timeout: a subagent that runs longer than `timeout` minutes (default 60, 0 = no limit) is
-//   stopped, and its job fails with a timeout error. The parent hears about it like any other
-//   failure: the subagent tool fails in the foreground, and a background run's completion notice
-//   wakes the parent with the error.
+//   stopped, and its report to the parent is an error that names the limit
+//   (kete/subagent-outcome.ts).
 // - Concurrency: one session may have at most `max_concurrent` subagents running at once
 //   (default 4). The subagent tool refuses to start another one and tells the model why.
 // - Stop cascade: when the user stops a session, its running subagents (foreground and
@@ -21,7 +20,7 @@ export * as KeteSubagents from "./subagents.js"
 
 import { ToolFailure } from "@opencode/ai/effect"
 import type { ConfigKete } from "@opencode/schema/config/kete"
-import { Cause, Duration, Effect, Scope, Semaphore, Stream } from "effect"
+import { Cause, Deferred, Duration, Effect, Scope, Semaphore, Stream } from "effect"
 import { Bus } from "../bus.js"
 import { Config } from "../config.js"
 import { Agent } from "../agent.js"
@@ -31,6 +30,7 @@ import { Permission } from "../permission.js"
 import { Session } from "../session.js"
 import { SessionEvent } from "../session/event.js"
 import type { SessionSchema } from "../session/schema.js"
+import { KeteSubagentOutcome } from "./subagent-outcome.js"
 import { KeteWorktrees } from "./worktrees.js"
 
 export const defaults = { timeout: 60, maxConcurrent: 4 } as const
@@ -97,7 +97,7 @@ export function count(input: {
   return ids.size + unbound
 }
 
-const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
+type Collector = Deferred.Deferred<KeteSubagentOutcome.Report>
 
 export const make: Effect.Effect<
   {
@@ -105,7 +105,11 @@ export const make: Effect.Effect<
       parentID: SessionSchema.ID,
       childID?: SessionSchema.ID,
     ) => Effect.Effect<Ticket, ToolFailure, Scope.Scope>
-    readonly bound: <E>(childID: SessionSchema.ID, run: Effect.Effect<string, E>) => Effect.Effect<string, E | Error>
+    readonly bound: <E>(
+      childID: SessionSchema.ID,
+      run: Effect.Effect<string, E>,
+      collector?: Collector,
+    ) => Effect.Effect<string, E | Error>
     readonly worktree: (
       input: { readonly worktree?: boolean; readonly background?: boolean },
       agent: Agent.Info,
@@ -117,7 +121,6 @@ export const make: Effect.Effect<
   const config = yield* Config.Service
   const sessions = yield* Session.Service
   const jobs = yield* Job.Service
-  const scope = yield* Scope.Scope
   const worktrees = yield* KeteWorktrees.optional
   // Admission reads the job registry and then holds a place; the lock makes the pair atomic for
   // parallel subagent calls in one turn.
@@ -187,25 +190,19 @@ export const make: Effect.Effect<
     )
 
   /**
-   * Runs one subagent job's work under the timeout, then appends its worktree note. On timeout the
-   * job fails first, then the child is stopped: stopping it first would settle the job as
-   * cancelled, which reads as the user's choice rather than a limit.
+   * Runs one subagent job's work under the timeout, with its worktree note registered for the report. A failed or
+   * stopped child's worktree is never removed. Once the child is idle, one whose worktree was removed moves home.
    */
-  const bound = <E>(childID: SessionSchema.ID, run: Effect.Effect<string, E>) =>
-    limited(childID, run).pipe(
-      Effect.matchEffect({
-        onSuccess: (text) =>
-          note(childID, true).pipe(Effect.map((extra) => (extra === undefined ? text : `${text}\n\n${extra}`))),
-        // A failed or stopped child may still be running, so its worktree is never removed here.
-        onFailure: (error) =>
-          note(childID, false).pipe(
-            Effect.flatMap((extra) =>
-              Effect.fail(extra === undefined ? error : new Error(`${errorMessage(error)}\n\n${extra}`)),
-            ),
-          ),
-      }),
+  const bound = <E>(childID: SessionSchema.ID, run: Effect.Effect<string, E>, collector?: Collector) =>
+    KeteSubagentOutcome.during(
+      childID,
+      { note: (finished) => note(childID, finished), collector },
+      limited(childID, run).pipe(
+        Effect.tap(() => (worktrees === undefined ? Effect.void : worktrees.returnHome(childID))),
+      ),
     )
 
+  /** On timeout the child is stopped with the reason in its report; the job fails once the child has settled. */
   const limited = <A, E>(childID: SessionSchema.ID, run: Effect.Effect<A, E>) =>
     Effect.gen(function* () {
       const { timeout } = yield* current
@@ -215,14 +212,11 @@ export const make: Effect.Effect<
           duration: timeout,
           orElse: () =>
             Effect.gen(function* () {
-              yield* jobs.wait({ id: childID }).pipe(
-                Effect.andThen(sessions.interrupt(childID)),
-                Effect.catchCause((cause) =>
-                  Effect.logWarning("failed to stop a subagent after its timeout", { childID, cause }),
-                ),
-                Effect.forkIn(scope, { startImmediately: true }),
-              )
-              return yield* Effect.fail(new TimeoutError(Duration.toMinutes(timeout)))
+              const error = new TimeoutError(Duration.toMinutes(timeout))
+              yield* KeteSubagentOutcome.stop(childID, error.message)
+              yield* sessions.interrupt(childID)
+              yield* sessions.wait(childID).pipe(Effect.ignore)
+              return yield* Effect.fail(error)
             }),
         }),
       )
@@ -272,7 +266,7 @@ export const subtaskCheck = Effect.gen(function* () {
         ),
       )
     const agent = yield* agents.resolve(parent.agent)
-    const rules = agent === undefined ? [] : Permission.merge(agent.permissions, parent.permissions ?? [])
+    const rules = agent === undefined ? [] : [...agent.permissions, ...(parent.permissions ?? [])]
     if (agent === undefined || Permission.evaluate("subagent", agentID, rules).effect === "deny")
       return yield* Effect.fail(new Error(`This session's agent may not start ${agentID} as a subagent.`))
   })
@@ -322,13 +316,7 @@ const watchRecovered: Effect.Effect<void, never, Session.Service | Job.Service |
           if (child._tag === "None" || child.value.location.directory !== location.directory) return
           yield* Effect.sleep(timeout)
           if ((yield* jobs.get(recovery.childSessionID))?.status !== "running") return
-          const error = new TimeoutError(Duration.toMinutes(timeout))
-          yield* sessions.synthetic({
-            sessionID: recovery.parentSessionID,
-            description: recovery.description,
-            text: `<subagent sessionID="${recovery.childSessionID}" state="error" description="${recovery.description}">\n${error.message}\n</subagent>`,
-            metadata: { source: "subagent", childID: recovery.childSessionID, agent: recovery.agent, state: "error" },
-          })
+          yield* KeteSubagentOutcome.stop(recovery.childSessionID, new TimeoutError(Duration.toMinutes(timeout)).message)
           yield* sessions.interrupt(recovery.childSessionID)
           yield* jobs.cancel(recovery.childSessionID)
         }).pipe(

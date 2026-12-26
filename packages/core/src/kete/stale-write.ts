@@ -16,8 +16,8 @@ import { createHash } from "node:crypto"
 import { Tool } from "@opencode/schema/tool"
 import type { Context as PluginContext } from "@opencode/plugin/effect/plugin"
 import { Effect, Predicate } from "effect"
-import { Environment } from "../environment/index.js"
 import { FileAccess } from "../file-access.js"
+import { KeteTouchedFiles } from "./touched-files.js"
 
 export const MAX_BYTES = 5 * 1024 * 1024
 export const MAX_ENTRIES = 5000
@@ -68,37 +68,33 @@ export const Plugin = {
   id: "kete.stale-write",
   effect: Effect.fn("KeteStaleWrite.Plugin")(function* (ctx: PluginContext) {
     const access = yield* FileAccess.Service
-    const environment = yield* Environment.Service
     const seen = new Seen()
 
-    const fingerprint = (absolute: string): Effect.Effect<Fingerprint> =>
+    // Files are read, and remembered, in the target's own environment: the same path on two machines is two files.
+    const fingerprint = (target: FileAccess.Target): Effect.Effect<Fingerprint> =>
       Effect.gen(function* () {
-        const info = yield* environment.files.stat(absolute)
+        const info = yield* target.environment.files.stat(target.absolute)
         if (info.type !== "file" || info.size > MAX_BYTES) return "untracked" as const
-        const { bytes } = yield* environment.files.read(absolute)
+        const { bytes } = yield* target.environment.files.read(target.absolute)
         return createHash("sha256").update(bytes).digest("hex")
       }).pipe(
         Effect.catchTag("Environment.NotFound", () => Effect.succeed("missing" as const)),
         Effect.catch(() => Effect.succeed("untracked" as const)),
       )
 
-    const absolute = (path: string) =>
-      access.resolve({ path, kind: "file" }).pipe(
-        Effect.map((target): string => target.absolute),
-        Effect.option,
-      )
+    const resolve = (path: string) => access.resolve({ path, kind: "file" }).pipe(Effect.option)
 
-    const remember = (sessionID: string, file: string) =>
-      fingerprint(file).pipe(Effect.map((current) => seen.set(sessionID, file, current)))
+    const remember = (sessionID: string, target: FileAccess.Target) =>
+      fingerprint(target).pipe(Effect.map((current) => seen.set(sessionID, FileAccess.key(target), current)))
 
     yield* ctx.tool.hook("execute.before", (event) =>
       Effect.gen(function* () {
         if (event.tool !== "write") return
         const path = stringField(event.input, "path")
         if (path === undefined) return
-        const file = yield* absolute(path)
+        const file = yield* resolve(path)
         if (file._tag === "None") return
-        const message = refusal(path, yield* fingerprint(file.value), seen.get(event.sessionID, file.value))
+        const message = refusal(path, yield* fingerprint(file.value), seen.get(event.sessionID, FileAccess.key(file.value)))
         if (message !== undefined) return yield* new Tool.Error({ message })
       }),
     )
@@ -106,24 +102,11 @@ export const Plugin = {
     yield* ctx.tool.hook("execute.after", (event) =>
       Effect.gen(function* () {
         if (event.status !== "completed") return
-        if (event.tool === "read" || event.tool === "edit") {
-          const path = stringField(event.input, "path")
-          const file = path === undefined ? undefined : yield* absolute(path)
-          if (file?._tag === "Some") yield* remember(event.sessionID, file.value)
-          return
-        }
-        if (event.tool === "write") {
-          const target = stringField(event.result.output, "target")
-          if (target !== undefined) yield* remember(event.sessionID, target)
-          return
-        }
-        if (event.tool === "patch") {
-          const output = event.result.output
-          const applied = Predicate.isObject(output) && Array.isArray(output.applied) ? output.applied : []
-          for (const item of applied) {
-            const target = stringField(item, "target")
-            if (target !== undefined) yield* remember(event.sessionID, target)
-          }
+        const read = event.tool === "read" ? stringField(event.input, "path") : undefined
+        const paths = read !== undefined ? [read] : KeteTouchedFiles.from(event.tool, event.input).map((file) => file.path)
+        for (const path of paths) {
+          const target = yield* resolve(path)
+          if (target._tag === "Some") yield* remember(event.sessionID, target.value)
         }
       }),
     )

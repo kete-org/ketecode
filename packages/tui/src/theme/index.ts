@@ -7,8 +7,8 @@ import {
 } from "@opencode/theme/tui"
 import { resolveThemeColors } from "./resolve"
 import { DEFAULT_THEMES, type Theme, type ThemeV1Json } from "./v1"
+import opencodeClassic from "./assets/v2/opencode-classic.json" with { type: "json" }
 import opencode from "../kete/theme.json" with { type: "json" } // kete_change: the default theme, in Kete Code's violet (kete/theme.ts)
-import opencode2 from "./assets/v2/opencode2.json" with { type: "json" }
 
 export { DEFAULT_THEMES, type Theme, type ThemeV1Json } from "./v1"
 
@@ -18,25 +18,23 @@ let customThemes: Record<string, ThemeDocumentSource> = {}
 let systemTheme: ThemeDocumentSource | undefined
 const listeners = new Set<(themes: Record<string, ThemeDocumentSource>) => void>()
 const parsed = { current: new WeakMap<object, ThemeDocument>(), newDesigns: new WeakMap<object, ThemeDocument>() }
-let opencodeTheme: (ThemeDocument & {
+type BothModes = ThemeDocument & {
   readonly light: ModeDefinition
   readonly dark: ModeDefinition
-}) | undefined
+}
+let opencodeTheme: BothModes | undefined
+let opencodeClassicTheme: BothModes | undefined
 
+/** The default "opencode" theme. */
 export function getOpenCodeTheme() {
-  if (opencodeTheme) return opencodeTheme
-  const document = parseThemeDocument(opencode, "opencode") as NonNullable<typeof opencodeTheme>
-  opencodeTheme = document
-  return document
+  opencodeTheme ??= parseThemeDocument(opencode, "opencode") as BothModes
+  return opencodeTheme
 }
 
-let opencode2Theme: ThemeDocument | undefined
-
-// Temporary theme for the "new-designs" experiment. It is not part of allThemes(), so only the
-// TUI theme context offers it, and only while the experiment is enabled.
-export function getOpenCode2Theme() {
-  opencode2Theme ??= parseThemeDocument(opencode2, "opencode2")
-  return opencode2Theme
+/** The previous "opencode" theme, offered as "opencode-classic". */
+export function getOpenCodeClassicTheme() {
+  opencodeClassicTheme ??= parseThemeDocument(opencodeClassic, "opencode-classic") as BothModes
+  return opencodeClassicTheme
 }
 
 function listThemes(): Record<string, ThemeDocumentSource> {
@@ -45,6 +43,7 @@ function listThemes(): Record<string, ThemeDocumentSource> {
     ...DEFAULT_THEMES,
     opencode: getOpenCodeTheme(),
     kete: getOpenCodeTheme(), // kete_change: the default theme's Kete name ("opencode" stays an alias; kete/theme.ts)
+    "opencode-classic": getOpenCodeClassicTheme(),
     ...customThemes,
   }
   return {
