@@ -9,6 +9,9 @@ describe("homeAction", () => {
   test("?view=sessions shows upstream's Home even with a project", () => {
     expect(homeAction({ ...base, view: "sessions", tabs: [] })).toEqual({ kind: "home" })
   })
+  test("inside an editor, shows Home: the editor opens its own folder's session", () => {
+    expect(homeAction({ ...base, embedded: true, tabs: [draft("a")] })).toEqual({ kind: "home" })
+  })
   test("no server or no project shows Home, which can add one", () => {
     expect(homeAction({ ready: true, tabs: [] })).toEqual({ kind: "home" })
     expect(homeAction({ ready: true, server: "srv", tabs: [] })).toEqual({ kind: "home" })

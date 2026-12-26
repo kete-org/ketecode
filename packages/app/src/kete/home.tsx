@@ -11,6 +11,7 @@ import { Home } from "@/home/route"
 import { ServerConnection } from "@/runtime/server/registry"
 import { useTabs } from "@/shell/tabs/tabs"
 import { homeAction } from "./home-action"
+import { currentHost } from "./ide-host"
 
 export function KeteHome() {
   const [search] = useSearchParams<{ view?: string }>()
@@ -23,6 +24,7 @@ export function KeteHome() {
     const conn = home.server.focused()
     return homeAction({
       view: search.view,
+      embedded: currentHost() !== undefined,
       ready: tabs.ready(),
       server: conn ? ServerConnection.key(conn) : undefined,
       directory: home.project.newSession()?.worktree,
