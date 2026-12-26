@@ -22,6 +22,7 @@ export function KeteHome() {
 
   const action = createMemo(() => {
     const conn = home.server.focused()
+
     return homeAction({
       view: search.view,
       embedded: currentHost() !== undefined,
@@ -34,7 +35,9 @@ export function KeteHome() {
 
   createEffect(() => {
     const current = action()
+
     if (acted) return
+
     if (current.kind === "reuse") {
       acted = true
       tabs.select(current.tab)

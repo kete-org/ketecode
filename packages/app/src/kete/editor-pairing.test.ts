@@ -17,6 +17,7 @@ describe("editorPassword", () => {
   })
   test("ignores other pages and anything that isn't a pairing payload", () => {
     const encode = (value: string) => Buffer.from(value).toString("base64url")
+
     for (const link of [
       "/",
       "/connect",

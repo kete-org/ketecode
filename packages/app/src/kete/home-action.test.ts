@@ -2,7 +2,9 @@ import { describe, expect, test } from "bun:test"
 import { homeAction } from "./home-action"
 
 const draft = (id: string, server = "srv") => ({ type: "draft", server, id })
+
 const session = (server = "srv") => ({ type: "session", server })
+
 const base = { ready: true, server: "srv", directory: "/p" }
 
 describe("homeAction", () => {

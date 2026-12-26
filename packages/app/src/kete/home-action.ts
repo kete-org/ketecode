@@ -23,8 +23,11 @@ export function homeAction<S extends string, T extends { readonly type: string; 
   tabs: readonly T[]
 }): HomeAction<T, S> {
   if (input.view === "sessions" || input.embedded) return { kind: "home" }
+
   if (!input.server || !input.directory) return { kind: "home" }
+
   if (!input.ready) return { kind: "wait" }
   const draft = input.tabs.findLast((tab) => tab.type === "draft" && tab.server === input.server)
+
   return draft ? { kind: "reuse", tab: draft } : { kind: "new", server: input.server, directory: input.directory }
 }
