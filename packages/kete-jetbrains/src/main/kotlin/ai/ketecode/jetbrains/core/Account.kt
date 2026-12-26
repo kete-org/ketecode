@@ -16,6 +16,8 @@ sealed interface Account {
         val gatewayURL: String,
         val storage: String,
         override val handConfigured: List<String>,
+        /** Which key this sign-in made (its id, never the key); null from an older CLI. */
+        val keyID: String? = null,
     ) : Account
 }
 
@@ -34,7 +36,13 @@ object Accounts {
         val storage = value.string("storage_description")
         if (organization == null || platform == null || gateway == null || storage == null)
             throw AccountException("Unexpected output from kete whoami")
-        return Account.SignedIn(organization, platform, gateway, storage, handConfigured)
+        return Account.SignedIn(organization, platform, gateway, storage, handConfigured, value.string("key_id"))
+    }
+
+    /** Whether both are the same sign-in: every sign-in and organization switch makes a new key. */
+    fun same(a: Account, b: Account): Boolean {
+        if (a !is Account.SignedIn || b !is Account.SignedIn) return a is Account.SignedOut && b is Account.SignedOut
+        return a.keyID == b.keyID && a.organization == b.organization && a.platformURL == b.platformURL
     }
 
     /** The authorize URL `kete login` prints on its own line. Only http(s) URLs to /cli/authorize. */

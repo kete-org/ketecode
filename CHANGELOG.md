@@ -11,7 +11,7 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 - **Running out of credits:** Kete warns once per session when your balance falls below 20% of your
   plan's allowance, or when a plan that doesn't renew is about to end. When a request is refused for
   lack of credits, the message links to the billing page and Kete asks before continuing on a cheaper
-  model; it never switches by itself.
+  model; it never switches by itself, and no answer in five minutes ends the turn.
 - **Marketplace skills from the terminal:** `kete skill add marketplace:<slug>` installs a skill from the
   Kete marketplace after showing its files, scripts and what its publisher says it runs and contacts.
   `--ref 1.2.0` pins a version, and `kete skill list`, `update` and `remove` work on it too. You need to be

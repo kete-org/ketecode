@@ -14,7 +14,10 @@ const signedOut = `Not signed in. Run \`${Brand.cliName} login\` to sign in to y
 async function current(io: AccountFlow.IO) {
   const outcome = await KeteBilling.refresh({ ...io.account, fetch: io.fetch })
   if (outcome.kind === "signed-out") return undefined
-  if (outcome.kind === "ok") return { ...outcome, stale: false }
+  if (outcome.kind === "ok") {
+    if (outcome.unsaved !== undefined) io.warn(`Could not save a copy of the billing details: ${outcome.unsaved}`)
+    return { ...outcome, stale: false }
+  }
   const reason = outcome.error.message.replace(/\.+$/, "")
   if (!outcome.cached) throw new CliLogin.LoginError(`${reason}.`)
   io.warn(`${reason}. Showing the copy from ${outcome.cached.fetched_at}.`)

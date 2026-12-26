@@ -532,7 +532,7 @@ the same PR.
 
 - **Doc:** `docs/platform/billing-v1.md`; the platform's source is `packages/shared/src/api/v1/billing.ts` there.
 - **Client:** `packages/util/src/kete/billing.ts` (lenient decode; account key only, no redirects, 15 s). 404 = pricing off, hide everything.
-- **Gateway:** `x-kete-credits-remaining` (decimal credits, after the request's hold) and the refusals `kete_credits_exhausted` and `kete_spend_limit_exceeded` in `x-kete-error-code`, with `suggested_model`, `balance_credits` and `topup_url` in the error (`packages/core/src/kete/billing.ts`). There is no fallback header: continuing on another model is a new request naming that model.
+- **Gateway:** `x-kete-credits-remaining` (decimal credits, after the request's worst-case hold, so only a prompt to read the balance again) and the refusals `kete_credits_exhausted` and `kete_spend_limit_exceeded` in `x-kete-error-code`, with `suggested_model`, `balance_credits` and `topup_url` in the error (`packages/core/src/kete/billing.ts`). `suggested_model` is a free or efficient model of the same provider, not compared with the refused one, so the runtime checks the prices. There is no fallback header: continuing on another model is a new request naming that model.
 - **Change rule:** additive only; an absent entitlement means "not limited here". See card `billing`.
 
 ## 7. Local account state files (not wire contracts, but part of the shared surface)

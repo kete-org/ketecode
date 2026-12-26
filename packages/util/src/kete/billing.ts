@@ -72,8 +72,22 @@ export type Options = KeteAccount.Options & {
 
 export type Outcome =
   | { readonly kind: "signed-out" }
-  | { readonly kind: "ok"; readonly platform: string; readonly cached: Cached }
-  | { readonly kind: "failed"; readonly platform: string; readonly error: BillingError; readonly cached: Cached | undefined }
+  | {
+      readonly kind: "ok"
+      readonly platform: string
+      /** The account's organization id. */
+      readonly organization: string
+      readonly cached: Cached
+      /** Why this answer couldn't be saved; it is still good. */
+      readonly unsaved?: string
+    }
+  | {
+      readonly kind: "failed"
+      readonly platform: string
+      readonly organization: string
+      readonly error: BillingError
+      readonly cached: Cached | undefined
+    }
 
 /** The message is fixed text plus sanitized platform text; it never holds the key. */
 export class BillingError extends Error {
@@ -102,7 +116,7 @@ export async function load(options: Pick<Options, "config">) {
   const account = await KeteAccount.read(options)
   if (!account) return undefined
   const cached = await read(options.config, account.organization.id)
-  return cached && { platform: account.platform_url, cached }
+  return cached && { platform: account.platform_url, organization: account.organization.id, cached }
 }
 
 /** Asks the platform, or answers from a cached copy younger than `maxAge`. Never rejects on a platform error. */
@@ -111,22 +125,26 @@ export async function refresh(options: Options): Promise<Outcome> {
   const account = await KeteAccount.read(options)
   if (!account) return { kind: "signed-out" }
   const platform = account.platform_url
-  const previous = await read(options.config, account.organization.id)
+  const organization = account.organization.id
+  const previous = await read(options.config, organization)
   const age = previous ? now - Date.parse(previous.fetched_at) : Number.NaN
   if (previous && options.maxAge !== undefined && age >= 0 && age < options.maxAge)
-    return { kind: "ok", platform, cached: previous }
+    return { kind: "ok", platform, organization, cached: previous }
   const key = await KeteAccount.key(options, account).catch(() => undefined)
   if (key === undefined)
-    return { kind: "failed", platform, error: new BillingError("This device's key is missing. Run `kete login` again."), cached: previous }
+    return { kind: "failed", platform, organization, error: new BillingError("This device's key is missing. Run `kete login` again."), cached: previous }
   const answer = await request(platform, key, options.fetch ?? fetch).catch((error: unknown) =>
     error instanceof BillingError ? error : new BillingError("The billing request failed"),
   )
   // Signed out or into another account meanwhile: this answer is nobody's any more.
   if ((await KeteAccount.read(options))?.key_id !== account.key_id) return { kind: "signed-out" }
-  if (answer instanceof BillingError) return { kind: "failed", platform, error: answer, cached: previous }
+  if (answer instanceof BillingError) return { kind: "failed", platform, organization, error: answer, cached: previous }
   const cached = Cached.make({ version: 1, fetched_at: new Date(now).toISOString(), billing: answer })
-  await KeteSyncCache.writeAtomic(file(options.config, account.organization.id), cached)
-  return { kind: "ok", platform, cached }
+  const unsaved = await KeteSyncCache.writeAtomic(file(options.config, organization), cached).then(
+    () => undefined,
+    (error: unknown) => (error instanceof Error ? error.message : String(error)),
+  )
+  return { kind: "ok", platform, organization, cached, ...(unsaved === undefined ? {} : { unsaved }) }
 }
 
 async function request(platform: string, key: string, send: NonNullable<Options["fetch"]>): Promise<Billing | null> {

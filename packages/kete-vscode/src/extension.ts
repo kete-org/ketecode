@@ -45,7 +45,7 @@ import {
   type WebviewView,
 } from "vscode"
 import { Brand } from "@opencode/util/kete/brand"
-import { authorizeURL, parseWhoami } from "./account"
+import { authorizeURL, parseWhoami, sameAccount, type Account } from "./account"
 import { resolve } from "./binary"
 import { chatHtml, fromFrame, pairingUrl } from "./chat"
 import { editorContext, same, type EditorContext } from "./editor-context"
@@ -78,6 +78,8 @@ type State = {
   /** When the account was last read. */
   checked: number
   account: AccountState
+  /** The last account read without an error, to notice a sign-in or switch made in a terminal. */
+  knownAccount: Account | undefined
   /** Where each chat is shown, to know whether the user can see it and to badge the sidebar view. */
   readonly surfaces: Map<Webview, WebviewView | WebviewPanel>
   attention: Attention
@@ -126,6 +128,7 @@ export function activate(context: ExtensionContext) {
     delivered: 0,
     checked: 0,
     account: undefined,
+    knownAccount: undefined,
     surfaces: new Map(),
     attention: empty,
     billing: undefined,
@@ -289,7 +292,8 @@ export function activate(context: ExtensionContext) {
     // Picks up `kete login`/`logout` run in a terminal; at most every 30 s, since it runs the binary.
     window.onDidChangeWindowState((window) => {
       if (window.focused && Date.now() - state.checked > 30_000)
-        void refreshAccount(state).then(() => refreshBilling(state))
+        // The running server read the old account when it started, so another one means a reload.
+        void refreshAccount(state).then((switched) => (switched ? reloadServerConfig(state) : refreshBilling(state)))
     }),
     commands.registerCommand("kete.openNewTerminal", () => openTerminal(state)),
     commands.registerCommand("kete.openTerminal", () => {
@@ -836,6 +840,7 @@ async function sendContext(state: State, selection: boolean) {
 // ---------------------------------------------------------------------------------------------------
 // Account
 
+/** Re-reads the account; true when it is another one than was last read. */
 async function refreshAccount(state: State) {
   state.checked = Date.now()
   const next = await binary(state.context)
@@ -843,8 +848,11 @@ async function refreshAccount(state: State) {
     .then((result): AccountState => parseWhoami(result.stdout))
     .catch((error: unknown): AccountState => ({ error: error instanceof Error ? error.message : String(error) }))
   state.account = next
+  const known = state.knownAccount
+  if (next !== undefined && !("error" in next)) state.knownAccount = next
   void commands.executeCommand("setContext", "kete.signedIn", next !== undefined && !("error" in next) && next.signedIn)
   render(state)
+  return known !== undefined && state.knownAccount !== undefined && !sameAccount(known, state.knownAccount)
 }
 
 async function signIn(state: State) {

@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdir, mkdtemp, rm } from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
 import { KeteAccount } from "@opencode/util/kete/account"
+import { KeteBilling } from "@opencode/util/kete/billing"
 import { BillingFlow } from "../../src/kete/billing-flow"
 
 const key = "kete_test_CLIBILLING0123456789"
@@ -63,6 +64,14 @@ describe("kete usage", () => {
     const session = await io(() => Response.json(billing))
     await BillingFlow.usage(session.io, { json: false })
     expect(session.output).toContain("Balance:      100 credits")
+  })
+
+  test("still answers, with a warning, when the copy can't be saved", async () => {
+    const session = await io(() => Response.json(billing))
+    await mkdir(KeteBilling.file(session.io.account.config, org), { recursive: true })
+    await BillingFlow.usage(session.io, { json: false })
+    expect(session.output).toContain("Balance:      100 credits")
+    expect(session.output.filter((line) => line.startsWith("Warning:"))).toHaveLength(1)
   })
 
   test("--format json prints one object without the key", async () => {
