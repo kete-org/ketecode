@@ -2,12 +2,17 @@ import { describe, expect, test } from "bun:test"
 import { homeAction } from "./home-action"
 
 const draft = (id: string, server = "srv") => ({ type: "draft", server, id })
+
 const session = (server = "srv") => ({ type: "session", server })
+
 const base = { ready: true, server: "srv", directory: "/p" }
 
 describe("homeAction", () => {
   test("?view=sessions shows upstream's Home even with a project", () => {
     expect(homeAction({ ...base, view: "sessions", tabs: [] })).toEqual({ kind: "home" })
+  })
+  test("inside an editor, shows Home: the editor opens its own folder's session", () => {
+    expect(homeAction({ ...base, embedded: true, tabs: [draft("a")] })).toEqual({ kind: "home" })
   })
   test("no server or no project shows Home, which can add one", () => {
     expect(homeAction({ ready: true, tabs: [] })).toEqual({ kind: "home" })
