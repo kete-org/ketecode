@@ -12,12 +12,12 @@
 // Messages carry only workspace-relative paths and line numbers. Incoming ones are accepted only from
 // the editor (ide-host.ts); the editor checks every path it receives.
 
-import { useLocation } from "@solidjs/router"
-import { createEffect, onCleanup, onMount } from "solid-js"
+import { useLocation, useNavigate } from "@solidjs/router"
+import { createEffect, on, onCleanup, onMount } from "solid-js"
 import { OPEN_DIFF_EVENT, openDiffPath } from "@opencode/gui-plugins/kete/open-diff"
 import { useComposerState } from "@/composer/persistence"
 import { useGlobal } from "@/runtime/server/runtime"
-import { ServerConnection } from "@/runtime/server/registry"
+import { ServerConnection, useServers } from "@/runtime/server/registry"
 import { useTabs } from "@/shell/tabs/tabs"
 import { openNotificationSession } from "@/shell/notifications/notification"
 import { useTheme } from "@opencode/ui/theme/context"
@@ -33,6 +33,7 @@ import {
   workspaceMessage,
   type ContextMessage,
 } from "./vscode-messages"
+import { editorPassword } from "./editor-pairing"
 import { updatePanelState } from "./panel-state"
 import { currentHost, onHostMessage, postToHost } from "./ide-host"
 
@@ -93,7 +94,14 @@ export function KeteVSCodeShell() {
   const global = useGlobal()
   const tabs = useTabs()
   const location = useLocation()
+  const navigate = useNavigate()
+  const servers = useServers()
   const theme = useTheme()
+  // Sign in with the editor's link. Saved, so a reload stays signed in and an older password for this address loses.
+  const password = embedded() ? editorPassword(window.location) : undefined
+
+  if (password) servers.add({ type: "http", http: { url: window.location.origin, password } })
+
   // Tokens set from VS Code's theme, so a later theme can clear the ones it doesn't set.
   const applied = new Set<string>()
 
@@ -128,6 +136,8 @@ export function KeteVSCodeShell() {
   onMount(() => {
     if (!embedded()) return
 
+    if (password) navigate("/", { replace: true })
+
     // `drafting`: a new chat still being opened; a session opened meanwhile waits for it, so the later
     // request wins.
     const workspace: WorkspaceState = {
@@ -141,9 +151,15 @@ export function KeteVSCodeShell() {
         .list()
         .find((conn) => "http" in conn && URL.canParse(conn.http.url) && new URL(conn.http.url).origin === window.location.origin)
 
+    const serverContext = () => {
+      const conn = connection()
+
+      return conn && global.serverCtx(ServerConnection.key(conn))
+    }
+
     const openWorkspace = (force = false) => {
       const conn = connection()
-      const context = conn && global.serverCtx(ServerConnection.key(conn))
+      const context = serverContext()
 
       if (!workspace.directory || !conn || !context || (!force && (workspace.opened || location.pathname !== "/"))) return
       workspace.opened = true
@@ -154,6 +170,9 @@ export function KeteVSCodeShell() {
         .then(() => tabs.newDraft({ server: ServerConnection.key(conn), directory }))
         .catch(() => undefined)
     }
+
+    // The folder can arrive before the server is ready, or while a reload is still leaving a tab that is gone.
+    createEffect(on([() => location.pathname, serverContext], () => openWorkspace(), { defer: true }))
 
     const listener: Parameters<typeof onHostMessage>[0] = (data) => {
       const vscodeTheme = KeteVSCodeTheme.themeMessage(data)
