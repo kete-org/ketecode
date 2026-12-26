@@ -40,7 +40,7 @@ CLAUDE.md §2). Kete-owned code is in bold. Module cards are in `modules/`.
 |---|---|
 | `CLAUDE.md` | Kete rules (wins over upstream's `AGENTS.md`, which stays unchanged) |
 | `docs/architecture.md`, `docs/adr/` | architecture and Kete ADRs 0001–0004 |
-| `docs/platform/` | copies of platform contracts (login, sync) and requests to the platform |
+| `docs/platform/` | copies of platform contracts (login, sync, marketplace skills and others) and requests to the platform |
 | `docs/upstream-patches.md` | every persistent edit to an upstream file, by feature |
 | `docs/upstream-sync.md`, `docs/release.md` | runbooks |
 | `docs/context/`, `docs/tasks/` | this knowledge base; task folders and `metrics.md` |

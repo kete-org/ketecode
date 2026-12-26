@@ -6,6 +6,11 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **Marketplace skills from the terminal:** `kete skill add marketplace:<slug>` installs a skill from the
+  Kete marketplace after showing its files, scripts and what its publisher says it runs and contacts.
+  `--ref 1.2.0` pins a version, and `kete skill list`, `update` and `remove` work on it too. You need to be
+  signed in, and your organization's marketplace policy applies.
+
 ## 0.3.0
 
 What to know before upgrading:
