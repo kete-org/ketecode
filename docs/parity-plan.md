@@ -31,7 +31,7 @@ variant cycling · per-message copy · session tabs, fork, resume · auto and ma
 | Wave 1a follow-ups (sandbox_off policy forms, project hook env, Windows hooks) | in flight (`fix/wave1a-followups`) |
 | Automated PR review and GitHub @kete mentions | done (#28; platform #75) |
 | Scheduled cloud jobs · admin analytics and spend limits · gateway cloud providers | done (platform #74, #76, #85) |
-| Terminal brand: violet, wordmark, animated logo, outlined prompt, prompt at the bottom of home | in flight (PR #33) |
+| Terminal brand: violet, wordmark, animated logo, outlined prompt, prompt at the bottom of home | done (#33) |
 
 ## The plan
 
@@ -40,23 +40,23 @@ Goal: nobody moving from Claude Code or Codex misses a basic.
 
 | # | Item | Source | Status | Size | Upstream edits |
 |---|---|---|---|---|---|
-| A1 | **Status line**: configurable items (directory, branch, permission mode, context %, model + variant, cost, sandbox, balance, todo, local model), `/statusline` picker, setting in the TUI config. One item for Wave 1b's status line and the parity spec's P1 | both | approved (spec P1) | M | 1 (TUI config key) |
-| A2 | **Memory**: CLAUDE.md compatibility, `@imports`, nested memory, quick "remember this", auto memory | Claude Code | planned (1b) | M | config loader |
-| A3 | **Git helpers**: commit message generation, PR creation command | Claude Code | planned (1b) | S | none |
-| A4 | **`/doctor`**: install, config, auth, provider, MCP, sandbox, terminal checks | Claude Code | planned (1b) | S | none |
-| A5 | **Session sharing to the portal** (today `/share` exists but hosted sharing is off) | Claude Code | planned (1b) | M | none (platform API) |
-| A6 | **Prompt history search** (Ctrl+R; rename moves to `<leader>r`) | Codex | approved (spec P2) | S | prompt |
-| A7 | **New-session notices and tips**, sharing one notice list with the VS Code panel | Codex + panel | approved (spec P3) | S | none (slot) |
-| A8 | **Terminal setup helper** (Shift+Enter newline per terminal) *new* | Claude Code | *new* | S | none |
-| A9 | **`kete skill` commands**: `add <source>` (git repo, optionally a subfolder or tag; local path; marketplace skills follow in A17), `list`, `remove`, `update`; project `.kete/skills/` by default, `--global`. Shows the skill's files and scripts and asks before installing; pins the exact commit in a lockfile so `update` shows what changed; reuses the sync writer's hash checks and executable-bit stripping; runs nothing at install; org policy can limit sources; synced org skills can't be overwritten | Claude Code + Codex | *new* (approved 2026-10-10) | S–M | none |
-| A10 | **Folder trust on first run**: the first time `kete` opens in a folder, ask before loading that project's config, hooks, MCP servers, agents and skills (today only project hooks have a trust prompt) | Claude Code | *new* (approved 2026-10-10) | S–M | config loader |
-| A11 | **`/feedback` and `kete bug`**: an issue report with version, OS, config summary and recent logs, all secret-redacted and previewed before sending | Claude Code + Codex | *new* (approved 2026-10-10) | S | none |
-| A12 | **Shell completions**: `kete completion zsh/bash/fish/powershell` | Codex | *new* (approved 2026-10-10) | S | none |
-| A13 | **Extra working directories**: `--add-dir` and `/add-dir` grant a second folder explicitly under the same permission rules; security tests for path traversal and workspace escape | Claude Code | *new* (approved 2026-10-10) | M | permissions |
-| A14 | **What's new after an update**: release notes shown once after an upgrade, and `/release-notes` | Claude Code | *new* (approved 2026-10-10) | S | none |
-| A15 | **One first-run setup flow**: sign in to the Kete gateway, add your own API key, or pick a detected local model, in one screen. Starts with a review of today's pieces (local-model offer, sidebar getting started, `kete auth`, `kete login`) | Claude Code + Codex | *new* (approved 2026-10-10) | S–M | small |
-| A17 | **Marketplace skills from the CLI**: `kete skill add marketplace:<slug>` (and `list`/`update` for them). **Platform** (`kete-code-platform`): a versioned runtime API over the existing portal marketplace (ADR 0012): `GET /api/v1/marketplace/skills` (search, the org's installs), the item with its versions, and the version's files with sha256 (like `/api/v1/sync/skills/{id}/files`), scoped to the caller's organization and `marketplace.manage`/policy, audited, contract in `docs/contracts/`. **Runtime**: a typed client in `packages/util/src/kete/` that validates responses, plus an A9 source kind that uses the same review, hashes, lockfile (pinned to the version) and policy as git sources | Claude Code | *new* (requested 2026-10-17) | M (platform) + S–M (runtime) | none |
-| A16 | **Fix the local-build crash**: a git branch with `/` in its name becomes the release channel, which the TUI rejects as a storage folder name; replace `/` with `-` in `packages/script/src/index.ts` | — (bug) | *new* (approved 2026-10-10) | S | 1 (build script) |
+| A1 | **Status line**: configurable items (directory, branch, permission mode, context %, model + variant, cost, sandbox, balance, todo, local model), `/statusline` picker, setting in the TUI config. One item for Wave 1b's status line and the parity spec's P1 | both | done (#37) | M | 1 (TUI config key) |
+| A2 | **Memory**: CLAUDE.md compatibility, `@imports`, nested memory, quick "remember this", auto memory | Claude Code | done (#49, #50) | M | config loader |
+| A3 | **Git helpers**: commit message generation, PR creation command | Claude Code | done (#46) | S | none |
+| A4 | **`/doctor`**: install, config, auth, provider, MCP, sandbox, terminal checks | Claude Code | done (#45) | S | none |
+| A5 | **Session sharing to the portal** (today `/share` exists but hosted sharing is off) | Claude Code | done (#56) | M | none (platform API) |
+| A6 | **Prompt history search** (Ctrl+R; rename moves to `<leader>r`) | Codex | done (#38) | S | prompt |
+| A7 | **New-session notices and tips**, sharing one notice list with the VS Code panel | Codex + panel | done (#39) | S | none (slot) |
+| A8 | **Terminal setup helper** (Shift+Enter newline per terminal) *new* | Claude Code | done (#47) | S | none |
+| A9 | **`kete skill` commands**: `add <source>` (git repo, optionally a subfolder or tag; local path; marketplace skills follow in A17), `list`, `remove`, `update`; project `.kete/skills/` by default, `--global`. Shows the skill's files and scripts and asks before installing; pins the exact commit in a lockfile so `update` shows what changed; reuses the sync writer's hash checks and executable-bit stripping; runs nothing at install; org policy can limit sources; synced org skills can't be overwritten | Claude Code + Codex | done (#48) | S–M | none |
+| A10 | **Folder trust on first run**: the first time `kete` opens in a folder, ask before loading that project's config, hooks, MCP servers, agents and skills (today only project hooks have a trust prompt) | Claude Code | done (#44) | S–M | config loader |
+| A11 | **`/feedback` and `kete bug`**: an issue report with version, OS, config summary and recent logs, all secret-redacted and previewed before sending | Claude Code + Codex | done (#42) | S | none |
+| A12 | **Shell completions**: `kete completion zsh/bash/fish/powershell` | Codex | done (#40) | S | none |
+| A13 | **Extra working directories**: `--add-dir` and `/add-dir` grant a second folder explicitly under the same permission rules; security tests for path traversal and workspace escape | Claude Code | done (#51) | M | permissions |
+| A14 | **What's new after an update**: release notes shown once after an upgrade, and `/release-notes` | Claude Code | done (#41) | S | none |
+| A15 | **One first-run setup flow**: sign in to the Kete gateway, add your own API key, or pick a detected local model, in one screen. Starts with a review of today's pieces (local-model offer, sidebar getting started, `kete auth`, `kete login`) | Claude Code + Codex | done (#53) | S–M | small |
+| A17 | **Marketplace skills from the CLI**: `kete skill add marketplace:<slug>` (and `list`/`update` for them). **Platform** (`kete-code-platform`): a versioned runtime API over the existing portal marketplace (ADR 0012): `GET /api/v1/marketplace/skills` (search, the org's installs), the item with its versions, and the version's files with sha256 (like `/api/v1/sync/skills/{id}/files`), scoped to the caller's organization and `marketplace.manage`/policy, audited, contract in `docs/contracts/`. **Runtime**: a typed client in `packages/util/src/kete/` that validates responses, plus an A9 source kind that uses the same review, hashes, lockfile (pinned to the version) and policy as git sources | Claude Code | built, not merged (#105; the platform side, ketecode-portal #112, goes first) | M (platform) + S–M (runtime) | none |
+| A16 | **Fix the local-build crash**: a git branch with `/` in its name becomes the release channel, which the TUI rejects as a storage folder name; replace `/` with `-` in `packages/script/src/index.ts` | — (bug) | done (#36) | S | 1 (build script) |
 
 ### Milestone B — Context and trust (*new*, "Wave 1c")
 Goal: lead on context efficiency and safe autonomy, the any-model advantage.
@@ -101,7 +101,7 @@ Goal: lead on context efficiency and safe autonomy, the any-model advantage.
 |---|---|---|---|---|
 | F1 | Browser automation preset (Playwright MCP) | Claude Code | done (`kete mcp add playwright`) | S |
 | F2 | IDE pre-apply diff review everywhere; JetBrains Marketplace listing | Claude Code | planned (4) | M |
-| F3 | Desktop app | Claude Code | planned (4, later) | L |
+| F3 | Desktop app | Claude Code | in progress (#78, Code and Work modes #93–#102; not released) | L |
 | F4 | **Jupyter notebook editing tool** | Claude Code | *new* | S |
 
 ## Order of work

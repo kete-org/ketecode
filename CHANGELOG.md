@@ -32,6 +32,15 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
   transcript.
 - **Vim keys in the prompt:** `/vim` turns on normal and insert modes with motions, `d`/`c`/`y` with text
   objects, undo and search; the mode shows in the status line. Off by default. See `docs/vim-mode.md`.
+- **Approve a plan:** in Plan mode the agent ends by presenting its plan. Approve it and the session switches to
+  Accept-edits or Default and carries it out; choose to keep planning and your feedback goes back to the agent.
+- **Output styles:** `kete.outputStyle` changes how the agent writes (`explanatory`, `learning`, `reviewer` or your own).
+  See `docs/output-styles.md`.
+- **Mention MCP resources:** type `@` and pick a server's resource to attach it to the prompt. See `docs/mcp-resources.md`.
+- **More hook events:** `SubagentStop` and `PreCompact`. See `docs/hooks.md`.
+- **Safer file tools:** reading and editing use exactly the file that was checked against your rules, even if another
+  program swaps a folder or link in between.
+- **Fixes:** gateway models keep their own route when the config names a gateway URL.
 - **`/context`** shows how much of the context window each part of the session takes (system prompt,
   tools, MCP tools, memory files, skills, messages), with the provider's own count of the last request
   when it reports one, and which MCP tools a denied `execute` keeps out.
