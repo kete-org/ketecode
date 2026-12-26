@@ -34,3 +34,13 @@ export function wrap(invocation: object, file: string, args: ReadonlyArray<strin
   if (plan.mechanism === "seatbelt") return KeteSeatbelt.command(plan.policy, file, args)
   return KeteBubblewrap.command(plan.executable, plan.policy, plan.cwd, file, args)
 }
+
+/**
+ * `wrap`'s command line for the process daemon. The daemon starts a command on a thread that then ends, and Linux
+ * kills a `--die-with-parent` sandbox when the thread that started it ends. So bubblewrap gets a shell as its parent,
+ * which stays (`exit` keeps it from replacing itself with bwrap) and shares its process group, so a stop reaches both.
+ */
+export function forDaemon(invocation: object, command: { file: string; args: string[] }): { file: string; args: string[] } {
+  if (plans.get(invocation)?.mechanism !== "bubblewrap") return command
+  return { file: "/bin/sh", args: ["-c", '"$@"; exit $?', "sh", command.file, ...command.args] }
+}

@@ -2048,6 +2048,7 @@ Patches that changed shape in the v2.2.5 → v2.5.1 sync, beyond the rows update
 | `core/src/automation.ts`, `core/src/automation/shell.ts` | An automation's command goes through `core/src/kete/shell-guard.ts` (credentials stripped, OS sandbox; nobody to ask, so what needs approval is refused) | upstream starts it directly, around the shell tool's guards |
 | `core/src/tool/plugin/shell.ts` | The same guard; a command on another machine is passed as not local, so it counts as unsandboxed; a job never leaves commands with the daemon | v2.5 runs commands on paired machines and hands running ones to a daemon |
 | `core/src/shell.ts` | No shell daemon in job mode | a job's commands run only through its isolated runner |
+| `core/src/shell.ts` | On Linux the daemon starts a sandboxed command through a small shell (`KeteSandboxPlans.forDaemon`) | the daemon starts commands on a thread that then ends, and `--die-with-parent` kills the sandbox with that thread |
 | `core/src/environments.ts` | In job mode the server's own environment is bare | tools can now pick an environment by id, which would go around the confined one |
 | `core/src/config/plugin/instruction.ts` | In a job the walk for instruction files stops at the project root, and files outside the working tree are read from the host | upstream reads them through the environment, which refuses paths outside the tree, so jobs failed |
 | `core/src/plugin/provider/claude-agent/index.ts` | Does nothing in job mode | its SDK starts `claude` outside Kete's spawn seam |

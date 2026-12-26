@@ -1039,7 +1039,8 @@ const layer = () =>
         }
 
         if (daemonRuns && target.local) {
-          return yield* daemonRuns.create(baseInput).pipe(
+          const hosted = KeteSandboxPlans.forDaemon(invocation, sandboxed) // kete_change: Linux would kill a sandbox the daemon starts directly
+          return yield* daemonRuns.create({ ...baseInput, program: hosted.file, args: hosted.args }).pipe( // kete_change
             Effect.catchTags({
               "PersistentPty.UnavailableError": (error) =>
                 Effect.logWarning("process daemon unavailable; spawning shell command instead", {
