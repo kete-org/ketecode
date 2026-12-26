@@ -11,6 +11,7 @@
 
 export * as KeteRunChecks from "./run-checks.js"
 
+import { ProviderShared } from "@opencode/ai/internal"
 import { Effect, Option } from "effect"
 import type { Agent } from "@opencode/schema/agent"
 import { KeteUnattendedSchema } from "@opencode/schema/kete/unattended"
@@ -48,7 +49,7 @@ export const make = Effect.gen(function* () {
       const { providerID, id } = input.model.ref
       if (
         KeteOffline.enabled(process.env, Config.latest(entries, "kete")) &&
-        !KeteOffline.isLocalModel(providerID, input.model.model.route.endpoint.baseURL)
+        !KeteOffline.isLocalModel(providerID, ProviderShared.baseURL(input.model.model))
       )
         return yield* Effect.fail(
           new StepFailedError({

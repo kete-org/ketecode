@@ -6,7 +6,7 @@ import { Money } from "@opencode/schema/money"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
-import { makeGlobalNode, makeLocationNode } from "@opencode/util/effect/app-node"
+import { makeLocationNode } from "@opencode/util/effect/app-node"
 import { Database } from "@opencode/core/database/database"
 import { Bus } from "@opencode/core/bus"
 import { Config } from "@opencode/core/config"
@@ -23,6 +23,8 @@ import { Session } from "@opencode/core/session"
 import { SessionEvent } from "@opencode/core/session/event"
 import { SessionExecution } from "@opencode/core/session/execution"
 import { SessionMessage } from "@opencode/core/session/message"
+import { SessionRunner } from "@opencode/core/session/runner/index"
+import { SessionRunnerLLM } from "@opencode/core/session/runner/llm"
 import { SessionStore } from "@opencode/core/session/store"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHooks } from "@opencode/core/plugin/hooks"
@@ -44,14 +46,15 @@ const tokens = { input: 0, output: 0, reasoning: 0, cache: { read: 0, write: 0 }
 const outputSessionID = (value: unknown) =>
   Schema.decodeUnknownSync(Schema.Struct({ sessionID: Session.ID }))(value).sessionID
 
-// What the fake execution was asked to do, per test run.
-const calls = { interrupted: [] as Session.ID[], woken: [] as Session.ID[] }
+// The sessions whose turn started and those whose turn was interrupted, per test run.
+const calls = { interrupted: [] as Session.ID[], ran: [] as Session.ID[] }
 
-// Children whose title contains "hold" keep running until they are stopped; others answer at once.
-const executionNode = makeGlobalNode({
-  service: SessionExecution.Service,
+// Children whose title contains "hold" keep running until they are stopped; others answer at once. Only the model
+// loop is fake: the job, its settlement and the report to the parent are the runtime's.
+const runnerNode = makeLocationNode({
+  service: SessionRunner.Service,
   layer: Layer.effect(
-    SessionExecution.Service,
+    SessionRunner.Service,
     Effect.gen(function* () {
       const bus = yield* Bus.Service
       const store = yield* SessionStore.Service
@@ -78,13 +81,13 @@ const executionNode = makeGlobalNode({
           tokens,
         })
       })
-      return SessionExecution.Service.of({
-        active: Effect.succeed(new Set()),
-        isActive: () => Effect.succeed(false),
-        resume: complete,
-        wake: (sessionID) => Effect.sync(() => void calls.woken.push(sessionID)),
-        interrupt: (sessionID) => Effect.sync(() => (calls.interrupted.push(sessionID), true)),
-        awaitIdle: () => Effect.void,
+      return SessionRunner.Service.of({
+        drain: ({ sessionID }) =>
+          Effect.sync(() => void calls.ran.push(sessionID)).pipe(
+            Effect.andThen(complete(sessionID)),
+            Effect.onInterrupt(() => Effect.sync(() => void calls.interrupted.push(sessionID))),
+            Effect.as(SessionRunner.DrainResult.Complete()),
+          ),
       })
     }),
   ),
@@ -120,7 +123,7 @@ const it = testEffect(
   AppNodeBuilder.build(
     LayerNode.group([Database.node, Bus.node, Job.node, Session.node, SessionExecution.node, LocationServiceMap.node]),
     [
-      SessionExecution.node.replace(executionNode),
+      SessionRunnerLLM.node.replace(runnerNode),
       Global.node.replace(tempGlobalLayer),
       offlineModels,
       PluginSupervisor.node.replace(plugins),
@@ -132,7 +135,7 @@ const it = testEffect(
 const setup = (settings: Record<string, unknown>, kete: Record<string, unknown> = {}) =>
   Effect.gen(function* () {
     calls.interrupted = []
-    calls.woken = []
+    calls.ran = []
     const dir = yield* Effect.acquireRelease(
       Effect.promise(() => tmpdir()),
       (dir) => Effect.promise(() => dir[Symbol.asyncDispose]()),
@@ -172,6 +175,19 @@ const setup = (settings: Record<string, unknown>, kete: Record<string, unknown> 
       })
     return { sessions, parent, run, workflow }
   })
+
+/** What a finished subagent reported to `parentID`. */
+const reported = (sessions: Session.Interface, parentID: Session.ID, childID: Session.ID) =>
+  sessions.inbox(parentID).pipe(
+    Effect.map((items) =>
+      items.flatMap((item) =>
+        item.type === "synthetic" && item.payload.metadata?.childID === childID ? [item.payload.text] : [],
+      ),
+    ),
+    Effect.repeat({ until: (reports) => reports.length > 0, schedule: Schedule.spaced(Duration.millis(10)) }),
+    Effect.timeout(Duration.seconds(5)),
+    Effect.map((reports) => reports.join("\n")),
+  )
 
 /** Waits for `check` to hold, polling briefly; fails the test when it never does. */
 const eventually = <E>(check: () => Effect.Effect<boolean, E>) =>
@@ -232,7 +248,8 @@ describe("KeteSubagents", () => {
 
       yield* jobs.cancel(child.id)
       const next = yield* run("call-after", { description: "third", prompt: "review" })
-      expect(next).toMatchObject({ status: "completed", metadata: { status: "completed" } })
+      expect(next).toMatchObject({ status: "completed", metadata: { status: "running" } })
+      expect(yield* reported(sessions, parent.id, outputSessionID(next.metadata))).toContain(childText)
     }),
   )
 
@@ -259,17 +276,12 @@ describe("KeteSubagents", () => {
       // 0.002 minutes is 120 ms.
       const { sessions, parent, run } = yield* setup({ timeout: 0.002 })
       const result = yield* run("call-timeout", { description: "hold review", prompt: "review" })
-      expect(result).toMatchObject({
-        status: "error",
-        error: {
-          type: "tool.execution",
-          message: expect.stringContaining("Subagent stopped after running for 0.002 minutes"),
-        },
-      })
-      const [child] = (yield* sessions.list({ parentID: parent.id })).data
-      expect(child).toBeDefined()
-      yield* eventually(() => Effect.sync(() => calls.interrupted.includes(child!.id)))
-      expect((yield* (yield* Job.Service).get(child!.id))?.status).toBe("error")
+      const childID = outputSessionID(result.metadata)
+      const report = yield* reported(sessions, parent.id, childID)
+      expect(report).toContain('state="error"')
+      expect(report).toContain("Subagent stopped after running for 0.002 minutes")
+      yield* eventually(() => Effect.sync(() => calls.interrupted.includes(childID)))
+      expect((yield* (yield* Job.Service).get(childID))?.status).not.toBe("running")
     }),
   )
 
@@ -281,12 +293,13 @@ describe("KeteSubagents", () => {
       const childID = outputSessionID(started.metadata)
       const jobs = yield* Job.Service
       expect((yield* jobs.get(childID))?.status).toBe("running")
+      yield* eventually(() => Effect.sync(() => calls.ran.includes(childID)))
 
       const bus = yield* Bus.Service
       yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID: parent.id, reason: "user" })
 
       yield* eventually(() => jobs.get(childID).pipe(Effect.map((job) => job?.status === "cancelled")))
-      expect(calls.interrupted).toContain(childID)
+      yield* eventually(() => Effect.sync(() => calls.interrupted.includes(childID)))
       // The cancelled child's notice reaches the parent's inbox without waking it.
       yield* eventually(() =>
         sessions
@@ -297,7 +310,7 @@ describe("KeteSubagents", () => {
             ),
           ),
       )
-      expect(calls.woken).not.toContain(parent.id)
+      expect(calls.ran).not.toContain(parent.id)
     }),
   )
 
@@ -306,7 +319,9 @@ describe("KeteSubagents", () => {
       const { sessions, parent } = yield* setup({})
       const jobs = yield* Job.Service
       const running = yield* sessions.create({ parentID: parent.id, title: "hold", agent: Agent.ID.make("reviewer") })
-      yield* jobs.start({ id: running.id, type: SubagentTool.name, run: Effect.never })
+      const execution = yield* SessionExecution.Service
+      yield* jobs.start({ id: running.id, type: SubagentTool.name, run: execution.resume(running.id).pipe(Effect.as(""), Effect.orDie) })
+      yield* eventually(() => Effect.sync(() => calls.ran.includes(running.id)))
       // Newer, finished children push the running one past a 50-row page.
       yield* Effect.forEach(Array.from({ length: 55 }, (_, n) => n), (n) =>
         sessions.create({ parentID: parent.id, title: `done ${n}`, agent: Agent.ID.make("reviewer") }),
@@ -316,7 +331,7 @@ describe("KeteSubagents", () => {
       yield* bus.publish(SessionEvent.Execution.Interrupted, { sessionID: parent.id, reason: "user" })
 
       yield* eventually(() => jobs.get(running.id).pipe(Effect.map((job) => job?.status === "cancelled")))
-      expect(calls.interrupted).toContain(running.id)
+      yield* eventually(() => Effect.sync(() => calls.interrupted.includes(running.id)))
     }),
   )
 
@@ -355,19 +370,23 @@ describe("KeteSubagents", () => {
         agent: "reviewer",
         description: "recovered review",
       }
-      yield* jobs.start({ id: child.id, type: SubagentTool.name, recovery, run: Effect.never })
+      const execution = yield* SessionExecution.Service
+      yield* jobs.start({ id: child.id, type: SubagentTool.name, recovery, run: execution.resume(child.id).pipe(Effect.as(""), Effect.orDie) })
       yield* jobs.background(child.id)
 
       // The location's plugins activate after the restart.
       const locations = yield* LocationServiceMap.Service
       yield* KeteSubagents.Plugin.effect().pipe(Effect.provide(locations.get(parent.location)))
 
-      yield* eventually(() => jobs.get(child.id).pipe(Effect.map((job) => job?.status === "cancelled")))
-      expect(calls.interrupted).toContain(child.id)
-      const notice = (yield* sessions.inbox(parent.id)).find(
-        (item) => item.type === "synthetic" && item.payload.text.includes('state="error"'),
+      yield* eventually(() => jobs.get(child.id).pipe(Effect.map((job) => job?.status !== "running")))
+      yield* eventually(() => Effect.sync(() => calls.interrupted.includes(child.id)))
+      // The report arrives once the interrupted child has settled.
+      const notice = sessions.inbox(parent.id).pipe(
+        Effect.map((items) => items.find((item) => item.type === "synthetic" && item.payload.text.includes('state="error"'))),
       )
-      expect(notice?.type === "synthetic" ? notice.payload.text : "").toContain("Subagent stopped after running")
+      yield* eventually(() => notice.pipe(Effect.map((item) => item !== undefined)))
+      const item = yield* notice
+      expect(item?.type === "synthetic" ? item.payload.text : "").toContain("Subagent stopped after running")
     }),
   )
 

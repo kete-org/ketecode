@@ -202,7 +202,7 @@ export function make(deps: Deps = {}) {
             continue
           }
           const index = (yield* entries(folder)).find((entry) => entry.name === INDEX)
-          if (index?.type !== "file" || (yield* linked(join(folder, INDEX)))) continue
+          if (index?.type !== "File" || (yield* linked(join(folder, INDEX)))) continue
           const content = yield* fs.readFileStringSafe(join(folder, INDEX))
           // Redacted again: the person may have edited the file by hand.
           const body = content === undefined ? "" : capIndex(KeteRedact.text(content)).trim()
@@ -247,7 +247,7 @@ export function make(deps: Deps = {}) {
         })
 
         if (input.action === "view") {
-          const found = (yield* entries(folder)).filter((entry) => entry.type === "file" && entry.name.endsWith(".md"))
+          const found = (yield* entries(folder)).filter((entry) => entry.type === "File" && entry.name.endsWith(".md"))
           if (file === undefined) {
             if (found.length === 0) return result(`No ${input.scope} memory files yet (${folder}).`)
             const lines = yield* Effect.forEach(found, (entry) =>
@@ -269,7 +269,7 @@ export function make(deps: Deps = {}) {
           yield* fs.makeDirectory(folder, { recursive: true, mode: 0o700 })
           const found = (yield* entries(folder)).filter((entry) => entry.name.endsWith(".md") || entry.name === file)
           const existing = found.find((entry) => entry.name === file)
-          if (existing && existing.type !== "file") return yield* fail(`${file} is not a regular file; not touching it.`)
+          if (existing && existing.type !== "File") return yield* fail(`${file} is not a regular file; not touching it.`)
           if (existing && (yield* linked(target))) return yield* fail(`${file} is a hard link; not touching it.`)
           if (input.action === "delete") {
             if (!existing) return yield* fail(`No such memory file: ${input.scope}/${file}`)

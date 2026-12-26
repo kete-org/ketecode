@@ -5,7 +5,7 @@ import { Effect } from "effect"
 import fs from "fs/promises"
 import os from "os"
 import path from "path"
-import { EnvironmentLocal } from "@opencode/core/environment/local"
+import { localFiles } from "@opencode/core/environment/local"
 import { KeteVerifiedOpen } from "@opencode/core/kete/verified-open"
 
 let root: string
@@ -132,14 +132,14 @@ describe.skipIf(process.platform === "win32")("KeteVerifiedOpen without followin
         [file]: await checked(file),
       })
       await swap(path.join(root, "dir"))
-      const files = EnvironmentLocal.makeLocalDriver(undefined as never /* the file methods never spawn */).overrides!
+      const files = localFiles
       const checkedRun = <A, E>(effect: Effect.Effect<A, E>) =>
         failure(effect.pipe(Effect.provideService(KeteVerifiedOpen.Expected, registry)))
-      expect(await checkedRun(files.list!(path.join(root, "dir")))).toMatchObject({ _tag: "Environment.Failed" })
+      expect(await checkedRun(files.list(path.join(root, "dir")))).toMatchObject({ _tag: "Environment.Failed" })
       expect(await checkedRun(files.remove!(file))).toMatchObject({ _tag: "Environment.Failed" })
       await untouched()
       // Nothing recorded: the upstream behaviour (this is why only checked paths are routed).
-      const listed = await Effect.runPromise(files.list!(path.join(root, "dir")))
+      const listed = await Effect.runPromise(files.list(path.join(root, "dir")))
       expect(listed.map((entry) => entry.name)).toEqual(["secret"])
     })
   })

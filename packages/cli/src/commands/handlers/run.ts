@@ -18,7 +18,6 @@ export default Runtime.handler(Commands.commands.run, (input) =>
     const stream = input.format === "stream-json" ? KeteRunStream.make() : undefined
     const format = input.format === "stream-json" ? "json" : input.format
     // kete_change end
-    const separator = process.argv.indexOf("--", 2)
     // kete_change start: --trust-project-config trusts the folder for this run, on a private server (kete/folder-trust.ts).
     // --server and --standalone are global flags since v2.2, so they are read here to check them against the trust.
     const trustProjectConfig = KeteJobProjectConfig.trusted(input.trustProjectConfig, process.env)
@@ -31,36 +30,45 @@ export default Runtime.handler(Commands.commands.run, (input) =>
     )
     if (!trust.ok) return yield* Effect.fail(new Error(trust.message))
     // kete_change end
-    // kete_change start: the trust check's server choice
-    const server = yield* ServerConnection.resolve({
-      server: trust.args.server,
-      standalone: trust.args.standalone,
-    }).pipe(
-      // kete_change end
+    // A one-off run uses the background service when it is already up, but never leaves a new one running.
+    // kete_change: the trust check's server choice
+    const server = yield* ServerConnection.resolve({ ...trust.args, autostart: false }).pipe( // kete_change
       Effect.tapError((error) => Effect.logError("run could not resolve its server", { cause: error })),
       Effect.catch((error) => Effect.sync(() => reportRunError({ format, stream }, error.message))), // kete_change
     )
     if (!server) return stream?.finish() // kete_change
-    yield* Effect.promise(() =>
-      runNonInteractive({
-        server,
-        message: [...input.message, ...(separator === -1 ? [] : process.argv.slice(separator + 1))],
-        continue: input.continue,
-        session: Option.getOrUndefined(input.session),
-        fork: input.fork,
-        model: Option.getOrUndefined(input.model),
-        agent: Option.getOrUndefined(input.agent),
-        format, // kete_change
-        stream, // kete_change
-        file: [...input.file],
-        title: Option.getOrUndefined(input.title),
-        thinking: input.thinking,
-        auto: KetePermissionMode.skipsPermissions(input), // kete_change
-        permissionMode, // kete_change
-        addDirs, // kete_change
-        trustProjectConfig, // kete_change
-      }),
-    ).pipe(Effect.onInterrupt(() => Effect.sync(() => stream?.interrupt()))) // kete_change
+    // SIGINT and SIGTERM interrupt this fiber. Interruption waits for the run to cancel its Session and
+    // jobs, so the private server and the process shut down only after that.
+    yield* Effect.callback<void>((resume) => {
+      const controller = new AbortController()
+      const done = runNonInteractive(
+        {
+          server,
+          message: [...input.message],
+          continue: input.continue,
+          session: Option.getOrUndefined(input.session),
+          fork: input.fork,
+          worktree: Option.getOrUndefined(input.worktree),
+          model: Option.getOrUndefined(input.model),
+          agent: Option.getOrUndefined(input.agent),
+          format, // kete_change
+          stream, // kete_change
+          file: [...input.file],
+          title: Option.getOrUndefined(input.title),
+          archived: input.archived,
+          thinking: input.thinking,
+          auto: KetePermissionMode.skipsPermissions(input), // kete_change
+          permissionMode, // kete_change
+          addDirs, // kete_change
+          trustProjectConfig, // kete_change
+        },
+        controller.signal,
+      ).then(() => resume(Effect.void))
+      return Effect.promise(() => {
+        controller.abort()
+        return done
+      })
+    }).pipe(Effect.onInterrupt(() => Effect.sync(() => stream?.interrupt()))) // kete_change
     stream?.finish() // kete_change
   }),
 )

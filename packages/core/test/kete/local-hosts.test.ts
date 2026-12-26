@@ -125,7 +125,7 @@ const ollamaServer = (name: string) => {
 
 const addPlugin = Effect.fn(function* (origin: string) {
   const plugin = yield* Plugin.Service
-  const host = yield* PluginHost.make(plugin)
+  const host = yield* PluginHost.make(plugin, "test")
   yield* make(origin, "1 hour").effect(host)
 })
 

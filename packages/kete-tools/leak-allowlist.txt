@@ -30,3 +30,19 @@ packages/core/src/console-access.ts:project-dir
 packages/core/src/usage-limits.ts:display-name
 packages/core/src/voice.ts:display-name
 packages/tui/src/component/usage.tsx:display-name
+
+# Upstream v2.5.1 sync (2026-12-25)
+# Temporary file names written beside a copied file's destination and renamed over it, never a folder users see.
+packages/core/src/environment/local.ts:project-dir
+packages/core/src/tool/plugin/machine.ts:project-dir
+# The client library's `OpenCode` namespace in a multi-line import, not text a user sees.
+packages/cli/src/commands/handlers/machine/common.ts:display-name
+# The opencode.ai host in a comparison, not a project directory.
+packages/core/src/model-resolver.ts:project-dir
+# Rewritten to Kete Code's attribution by core/src/kete/attribution.ts, which matches this exact value.
+packages/core/src/plugin/provider/attribution.ts:display-name
+# "OpenCode Console" is that hosted service's product name (opt-in, ADR 0003).
+packages/core/src/plugin/provider/opencode-artifacts.ts:display-name
+packages/core/src/plugin/provider/opencode-watches.ts:display-name
+# The key-derivation context of the mobile push protocol: both ends must use the same bytes.
+packages/core/src/push/crypto.ts:display-name

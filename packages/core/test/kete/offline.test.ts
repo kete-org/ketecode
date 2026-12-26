@@ -286,7 +286,7 @@ describe("KeteRunChecks: offline", () => {
   const resolved = (providerID: string, baseURL: string | undefined) =>
     ({
       ref: { providerID: Provider.ID.make(providerID), id: Model.ID.make("m") },
-      model: { route: { endpoint: { baseURL } } },
+      model: { id: Model.ID.make("m"), api: { baseURL } },
     }) as unknown as Pick<ModelResolver.Resolved, "ref" | "model">
 
   const session = Session.ID.make("ses_offline")
