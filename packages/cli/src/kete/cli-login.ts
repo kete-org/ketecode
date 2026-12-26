@@ -11,6 +11,9 @@ import os from "node:os"
 import { Schema } from "effect"
 import { Brand } from "@opencode/util/kete/brand"
 
+/** What to run again when a sign-in fails; `kete org switch` passes its own, which keeps the chosen organization. */
+const loginCommand = `${Brand.cliName} login`
+
 export const callbackTimeout = 5 * 60 * 1000
 const requestTimeout = 15_000
 
@@ -110,7 +113,8 @@ export type Callback = {
  * else is refused and the listener keeps waiting, so a stray or forged request cannot end the login.
  * The listener closes after the first accepted callback, on denial, or after `timeout` ms.
  */
-export function listen(input: { state: string; port?: number; timeout?: number }): Callback {
+export function listen(input: { state: string; port?: number; timeout?: number; command?: string }): Callback {
+  const command = input.command ?? loginCommand
   const settle: { resolve: (code: string) => void; reject: (error: Error) => void } = {
     resolve: () => undefined,
     reject: () => undefined,
@@ -151,7 +155,7 @@ export function listen(input: { state: string; port?: number; timeout?: number }
     () =>
       finish({
         error: new LoginError(
-          `Timed out after ${Math.round((input.timeout ?? callbackTimeout) / 60_000)} minutes waiting for the browser. Run \`${Brand.cliName} login\` again.`,
+          `Timed out after ${Math.round((input.timeout ?? callbackTimeout) / 60_000)} minutes waiting for the browser. Run \`${command}\` again.`,
         ),
       }),
     input.timeout ?? callbackTimeout,
@@ -169,14 +173,14 @@ export function listen(input: { state: string; port?: number; timeout?: number }
       return page(
         400,
         "Sign-in not recognised",
-        `This sign-in link doesn't match the one your terminal started. Run \`${Brand.cliName} login\` again.`,
+        `This sign-in link doesn't match the one your terminal started. Run \`${command}\` again.`,
       )
     const error = url.searchParams.get("error")
     if (error !== null) {
       finish({
         error: new LoginError(
           error === "access_denied"
-            ? "Sign-in was cancelled in the browser. Run `" + Brand.cliName + " login` to try again."
+            ? `Sign-in was cancelled in the browser. Run \`${command}\` to try again.`
             : `The platform refused the sign-in (${error.slice(0, 64)}).`,
         ),
       })
@@ -286,6 +290,7 @@ export async function exchange(input: {
   verifier: string
   device: string
   fetch?: Fetch
+  command?: string
 }) {
   const response = await call(input.platform, "/api/v1/cli/token", {
     fetch: input.fetch,
@@ -293,7 +298,7 @@ export async function exchange(input: {
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ code: input.code, code_verifier: input.verifier, device_name: input.device }),
   })
-  if (!response.ok) throw await failure(input.platform, response, "sign-in")
+  if (!response.ok) throw await failure(input.platform, response, "sign-in", input.command)
   const body = Schema.decodeUnknownOption(TokenResponse)(await response.json().catch(() => undefined))
   if (body._tag === "None") throw new PlatformError("The platform sent an unexpected sign-in response.", "invalid_response")
   const gateway = body.value.gateway_url
@@ -354,7 +359,7 @@ async function call(platform: string, path: string, init: RequestInit & { fetch?
   )
 }
 
-async function failure(platform: string, response: Response, action: string) {
+async function failure(platform: string, response: Response, action: string, command = loginCommand) {
   const parsed = Schema.decodeUnknownOption(ErrorResponse)(await response.json().catch(() => undefined))
   const error = parsed._tag === "Some" ? parsed.value.error : undefined
   const requestID = error?.request_id ?? response.headers.get("x-kete-request-id") ?? undefined
@@ -368,7 +373,7 @@ async function failure(platform: string, response: Response, action: string) {
     )
   if (error?.code === "expired")
     return new PlatformError(
-      `The sign-in code expired or was already used. Run \`${Brand.cliName} login\` again${reference}.`,
+      `The sign-in code expired or was already used. Run \`${command}\` again${reference}.`,
       "expired",
     )
   if (response.status === 401 || error?.code === "invalid_key")
@@ -376,7 +381,7 @@ async function failure(platform: string, response: Response, action: string) {
   if (response.status === 403 || error?.code === "forbidden")
     return new PlatformError(`The platform refused the ${action}: ${error?.message ?? "forbidden"}${reference}.`, "denied")
   // The platform answers an unknown code, or a verifier that doesn't match, with a plain invalid_request.
-  const retry = action === "sign-in" ? ` Run \`${Brand.cliName} login\` again.` : ""
+  const retry = action === "sign-in" ? ` Run \`${command}\` again.` : ""
   return new PlatformError(
     `The platform rejected the ${action} (HTTP ${response.status}${error ? `, ${error.code}: ${error.message}` : ""})${reference}.${retry}`,
     "rejected",

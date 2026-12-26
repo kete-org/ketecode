@@ -16,7 +16,7 @@ afterEach(async () => {
   for (const task of cleanup.splice(0).reverse()) await task()
 })
 
-async function session(options: { organizations?: unknown[]; status?: number; signsInTo?: typeof acme; signedIn?: boolean } = {}) {
+async function session(options: { deny?: boolean; expired?: boolean; organizations?: unknown[]; status?: number; signsInTo?: typeof acme; signedIn?: boolean } = {}) {
   const root = await mkdtemp(path.join(os.tmpdir(), "kete-cli-org-"))
   cleanup.push(() => rm(root, { recursive: true, force: true }))
   const account = { config: path.join(root, "config"), data: path.join(root, "data"), native: undefined }
@@ -42,7 +42,7 @@ async function session(options: { organizations?: unknown[]; status?: number; si
       open: async (raw: string) => {
         const url = new URL(raw)
         opened.push(url)
-        void fetch(`http://127.0.0.1:${url.searchParams.get("port")}/callback?code=c&state=${url.searchParams.get("state")}`)
+        void fetch(`http://127.0.0.1:${url.searchParams.get("port")}/callback?${options.deny ? "error=access_denied" : "code=c"}&state=${url.searchParams.get("state")}`)
       },
     },
     io: {
@@ -56,6 +56,8 @@ async function session(options: { organizations?: unknown[]; status?: number; si
         if (!url.startsWith(platform)) throw new Error(`unexpected host ${url}`)
         if (url.endsWith("/api/v1/organizations"))
           return options.status ? new Response(null, { status: options.status }) : Response.json({ organizations: options.organizations ?? [home, acme] })
+        if (url.endsWith("/cli/token") && options.expired)
+          return Response.json({ error: { code: "expired", message: "Expired" } }, { status: 400 })
         if (url.endsWith("/cli/token"))
           return Response.json({ api_key: newKey, key_id: "new", organization: { id: signsInTo.id, name: signsInTo.name }, gateway_url: "https://gateway.example" })
         if (url.endsWith("/cli/logout")) {
@@ -103,6 +105,28 @@ describe("kete org switch", () => {
     await expect(OrgFlow.change(s.io, acme.id, s.input)).rejects.toThrow("signed in to another organization instead of Acme")
     expect((await KeteAccount.read(s.account))?.key_id).toBe("old")
     expect(s.revoked).toEqual([newKey])
+  })
+
+  test("over SSH, and when it fails, names the command that keeps the chosen organization", async () => {
+    const again = `kete org switch ${acme.id}`
+    const s = await session()
+    await OrgFlow.change(s.io, "acme", { ...s.input, ssh: true })
+    expect(s.output.find((line) => line.includes("SSH session"))).toContain(`\`${again} --port <port>\``)
+    const silent = async () => {}
+    const failures = [
+      { s: await session({ deny: true }), input: {} },
+      { s: await session({ expired: true }), input: {} },
+      { s: await session(), input: { timeout: 30, open: silent } },
+    ]
+    for (const item of failures) {
+      const error = await OrgFlow.change(item.s.io, "acme", { ...item.s.input, ...item.input }).then(
+        () => undefined,
+        (cause: Error) => cause,
+      )
+      expect(error?.message).toContain(`\`${again}\``)
+      expect(error?.message).not.toContain("kete login")
+      expect((await KeteAccount.read(item.s.account))?.key_id).toBe("old")
+    }
   })
 
   test("refuses an unknown or ambiguous name, and does nothing for the current one", async () => {
