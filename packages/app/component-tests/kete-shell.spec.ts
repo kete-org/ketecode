@@ -1,11 +1,14 @@
-import { expect, story } from "../../stories/playwright/story"
+import { expect, test } from "../../lab/playwright/test"
 
 const SESSION = '[data-kete="sidebar-session"]'
+
 const SECTION = '[data-kete="sidebar-section"]'
+
 const TITLE = '[data-kete="sidebar-section-title"]'
+
 const COUNT = '[data-kete="sidebar-count"]'
 
-story("lists the eight newest sessions with the total and View more", async ({ mount }) => {
+test("lists the eight newest sessions with the total and View more", async ({ mount }) => {
   const root = await mount("app-kete-shell--sidebar")
   const sessions = root.locator(SECTION).first()
 
@@ -16,7 +19,7 @@ story("lists the eight newest sessions with the total and View more", async ({ m
   await expect(sessions.getByRole("button", { name: "View more" })).toBeVisible()
 })
 
-story("collapses and expands a section", async ({ mount }) => {
+test("collapses and expands a section", async ({ mount }) => {
   const root = await mount("app-kete-shell--sidebar")
   const sessions = root.locator(SECTION).first()
   const title = sessions.locator(TITLE)
@@ -30,7 +33,7 @@ story("collapses and expands a section", async ({ mount }) => {
   await expect(sessions.locator(SESSION)).toHaveCount(8)
 })
 
-story("marks the open session as the current page and moves the mark on selection", async ({ mount }) => {
+test("marks the open session as the current page and moves the mark on selection", async ({ mount }) => {
   const root = await mount("app-kete-shell--sidebar")
   const sessions = root.locator(SECTION).first()
 
@@ -41,7 +44,7 @@ story("marks the open session as the current page and moves the mark on selectio
   await expect(sessions.locator(`${SESSION}[aria-current="page"]`)).toContainText("Session 4")
 })
 
-story("View more and the navigation buttons call their handlers", async ({ mount }) => {
+test("View more and the navigation buttons call their handlers", async ({ mount }) => {
   const root = await mount("app-kete-shell--sidebar")
   const last = root.getByTestId("last")
 
@@ -55,7 +58,7 @@ story("View more and the navigation buttons call their handlers", async ({ mount
   await expect(last).toHaveText("settings")
 })
 
-story("shows each project's full count but only its three newest sessions", async ({ mount }) => {
+test("shows each project's full count but only its three newest sessions", async ({ mount }) => {
   const root = await mount("app-kete-shell--sidebar")
   const projects = root.locator(SECTION).nth(1)
   const alpha = projects.locator('[data-kete="sidebar-project"]').first()
@@ -66,7 +69,7 @@ story("shows each project's full count but only its three newest sessions", asyn
   await expect(alpha.locator(SESSION)).toHaveCount(3)
 })
 
-story("opens on Plan for a session already in Plan and leaves it with Build", async ({ mount }) => {
+test("opens on Plan for a session already in Plan and leaves it with Build", async ({ mount }) => {
   const root = await mount("app-kete-shell--agent-switch-in-plan")
   const group = root.getByRole("radiogroup", { name: "Agent" })
 
@@ -76,7 +79,7 @@ story("opens on Plan for a session already in Plan and leaves it with Build", as
   await expect(group.getByRole("radio", { name: "Plan" })).toHaveAttribute("aria-checked", "false")
 })
 
-story("covers the page with the panel while a server is incompatible and restores it after", async ({ mount }) => {
+test("covers the page with the panel while a server is incompatible and restores it after", async ({ mount }) => {
   const root = await mount("app-kete-shell--incompatible-gate")
 
   await expect(root.getByTestId("panel")).toBeVisible()
@@ -86,7 +89,7 @@ story("covers the page with the panel while a server is incompatible and restore
   await expect(root.getByTestId("panel")).toHaveCount(0)
 })
 
-story("switches between Build and Plan",async ({ mount }) => {
+test("switches between Build and Plan",async ({ mount }) => {
   const root = await mount("app-kete-shell--agent-switch")
   const group = root.getByRole("radiogroup", { name: "Agent" })
   const build = group.getByRole("radio", { name: "Build" })
@@ -101,7 +104,7 @@ story("switches between Build and Plan",async ({ mount }) => {
   await expect(build).toHaveAttribute("aria-checked", "true")
 })
 
-story("shows Work disabled with its hint and leaves Code checked when it is clicked", async ({ mount }) => {
+test("shows Work disabled with its hint and leaves Code checked when it is clicked", async ({ mount }) => {
   const root = await mount("app-kete-shell--mode-switch")
   const group = root.getByRole("radiogroup", { name: "Mode" })
   const code = group.getByRole("radio", { name: "Code" })
@@ -117,7 +120,7 @@ story("shows Work disabled with its hint and leaves Code checked when it is clic
   await expect(root.getByTestId("last")).toHaveText("")
 })
 
-story("selects Work by click when it is available", async ({ mount }) => {
+test("selects Work by click when it is available", async ({ mount }) => {
   const root = await mount("app-kete-shell--mode-switch-work-available")
   const group = root.getByRole("radiogroup", { name: "Mode" })
 
@@ -127,7 +130,7 @@ story("selects Work by click when it is available", async ({ mount }) => {
   await expect(root.getByTestId("last")).toHaveText("work")
 })
 
-story("moves between available modes with the arrow keys and skips unavailable ones", async ({ mount, page }) => {
+test("moves between available modes with the arrow keys and skips unavailable ones", async ({ mount, page }) => {
   const available = await mount("app-kete-shell--mode-switch-work-available")
   const code = available.getByRole("radio", { name: "Code" })
   const work = available.getByRole("radio", { name: "Work" })
@@ -144,7 +147,7 @@ story("moves between available modes with the arrow keys and skips unavailable o
   await expect(code).toHaveAttribute("tabindex", "-1")
 })
 
-story("arrow keys stay on Code while Work is unavailable", async ({ mount, page }) => {
+test("arrow keys stay on Code while Work is unavailable", async ({ mount, page }) => {
   const root = await mount("app-kete-shell--mode-switch")
   const code = root.getByRole("radio", { name: "Code" })
 

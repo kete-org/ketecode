@@ -260,7 +260,7 @@ describe("KeteAudit handlers", () => {
             id: "call_1",
             input: { path: "src/a.ts", oldString: "a", newString: "b" },
             status: "completed",
-            result: { output: { files: [{ file: "src/a.ts", patch: "", additions: 1, deletions: 1, status: "modified" }], replacements: 1 } },
+            result: { output: "Edited src/a.ts (1 replacement)" },
           } as any)
           const lines = yield* Effect.promise(() => readLines(dir))
           expect(lines.find((line) => line.type === "tool")).toMatchObject({ tool: "edit", status: "completed" })
@@ -318,7 +318,7 @@ describe("KeteAudit handlers", () => {
             id: "call_2",
             input: { command: "echo hi", workdir: "/project" },
             status: "completed",
-            result: { output: { exit: 0, truncated: false, output: "hi", status: "completed" } },
+            result: { output: { exitCode: 0, output: "hi" }, metadata: { status: "completed", truncated: false, exit: 0 } },
           } as any)
           const lines = yield* Effect.promise(() => readLines(dir))
           const command = lines.find((line) => line.type === "command")

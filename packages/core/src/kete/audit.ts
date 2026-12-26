@@ -42,6 +42,7 @@ import { KeteUnattendedSchema } from "@opencode/schema/kete/unattended"
 import { Global } from "@opencode/util/global"
 import { Bus } from "../bus.js"
 import { KeyedMutex } from "../effect/keyed-mutex.js"
+import { KeteTouchedFiles } from "./touched-files.js"
 import { SessionError } from "@opencode/schema/session-error"
 import { StepFailedError } from "../session/error.js"
 import { SessionEvent } from "../session/event.js"
@@ -549,29 +550,8 @@ const numberField = (value: unknown, field: string): number | undefined =>
 function fileLines(deps: Deps, root: string, base: LineBase, event: ToolHooks["execute.after"]) {
   return Effect.gen(function* () {
     if (event.status !== "completed") return
-    const output = event.result.output
-    if (event.tool === "edit") {
-      const files = Predicate.isObject(output) && Array.isArray(output.files) ? output.files : []
-      for (const item of files) {
-        const filePath = stringField(item, "file")
-        if (filePath !== undefined) yield* writeGuarded(deps, root, base.session_id, { ...base, type: "file", path: filePath, operation: "edit" }, "detail")
-      }
-      return
-    }
-    if (event.tool === "write") {
-      const resource = stringField(output, "resource")
-      if (resource !== undefined) yield* writeGuarded(deps, root, base.session_id, { ...base, type: "file", path: resource, operation: "write" }, "detail")
-      return
-    }
-    if (event.tool === "patch") {
-      const applied = Predicate.isObject(output) && Array.isArray(output.applied) ? output.applied : []
-      for (const item of applied) {
-        const resource = stringField(item, "resource")
-        const kind = stringField(item, "type")
-        if (resource !== undefined && (kind === "add" || kind === "update" || kind === "delete"))
-          yield* writeGuarded(deps, root, base.session_id, { ...base, type: "file", path: resource, operation: kind }, "detail")
-      }
-    }
+    for (const file of KeteTouchedFiles.from(event.tool, event.input))
+      yield* writeGuarded(deps, root, base.session_id, { ...base, type: "file", path: file.path, operation: file.operation }, "detail")
   })
 }
 
@@ -582,10 +562,11 @@ function commandLine(deps: Deps, root: string, base: LineBase, event: ToolHooks[
     const cwd = stringField(input, "workdir")
     const start = deps.shellStarts.get(event.id)
     if (start !== undefined) deps.shellStarts.delete(event.id)
-    const output = event.status === "completed" ? event.result.output : undefined
-    const exit = numberField(output, "exit")
-    const timeout = booleanField(output, "timeout")
-    const running = stringField(output, "status") === "running"
+    // The shell tool's metadata (tool/plugin/shell.ts `toolResult`, session shell result.ts `metadata`).
+    const metadata = event.status === "completed" ? event.result.metadata : undefined
+    const exit = numberField(metadata, "exit")
+    const timeout = booleanField(metadata, "timeout")
+    const running = stringField(metadata, "status") === "running"
     const background = running || booleanField(input, "background") === true
     const line: CommandLine = {
       ...base,

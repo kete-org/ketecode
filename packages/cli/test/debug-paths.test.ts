@@ -3,10 +3,11 @@ import { Brand } from "@opencode/util/kete/brand" // kete_change
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
+import { renderHelp } from "./fixture/help"
 
 describe("debug paths command", () => {
   test("is included in troubleshooting help", async () => {
-    const [debug, paths] = await Promise.all([cli(["debug", "--help"]), cli(["debug", "paths", "--help"])])
+    const [debug, paths] = await Promise.all([renderHelp(["debug", "--help"]), renderHelp(["debug", "paths", "--help"])])
 
     expect(debug.exitCode).toBe(0)
     expect(debug.stdout).toContain("paths")

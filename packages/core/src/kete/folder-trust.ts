@@ -202,7 +202,7 @@ export function strip(document: Document, machineDeny: ReadonlyArray<Rule>) {
     removed.push(key)
     held[key] = value
   }
-  for (const key of ["providers", "mcp", "plugins", "enterprise", "shell", "worktree"] as const)
+  for (const key of ["providers", "mcp", "plugins", "enterprise", "shell", "worktree", "identities"] as const)
     if (info[key] !== undefined) take(key, info[key])
   if (info.share !== undefined && info.share !== "disabled") take("share", info.share)
   if (info.formatter !== undefined && info.formatter !== false) take("formatter", info.formatter)
@@ -247,6 +247,14 @@ export function strip(document: Document, machineDeny: ReadonlyArray<Rule>) {
       removed.push("experimental.policies")
       held.experimental = { policies: allows }
     }
+  }
+  const reaching = KeteFolderTrustRules.guardedExperimental(next.experimental)
+  if (reaching.length > 0) {
+    const experimental: Record<string, unknown> = { ...(next.experimental as ConfigExperimental.Info) }
+    held.experimental = { ...(held.experimental as object | undefined), ...Object.fromEntries(reaching.map((key) => [key, experimental[key]])) }
+    for (const key of reaching) delete experimental[key]
+    next.experimental = new ConfigExperimental.Info(experimental as ConfigExperimental.Info)
+    removed.push(...reaching.map((key) => `experimental.${key}`))
   }
   // `instructions` entries that reach outside the project (URLs, absolute, `~` or `..` paths) wait for trust:
   // they read files elsewhere on the machine into the prompt, or fetch from the network, when config loads.

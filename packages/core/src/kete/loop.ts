@@ -1,16 +1,16 @@
-// `/loop [interval] <task>` (docs/loop.md): runs a task now and repeats it in this session on upstream's schedule
-// engine (schedule.ts), which skips a run while the last one still waits and lets one process fire. `/loop stop`
-// ends this session's loops. No model call is needed to set one up, unlike `/schedule`. Needs `experimental.schedules`,
+// `/loop [interval] <task>` (docs/loop.md): runs a task now and repeats it in this session on upstream's automations
+// (automation.ts), which skips a run while the last one still waits and lets one process fire. `/loop stop`
+// ends this session's loops. No model call is needed to set one up, unlike `/automation`. Needs `automations`,
 // like the engine; the command is always listed so that it can say so.
-// shortcut: a repeated run sends the text only, not files attached to the first; upgrade when a schedule action takes files.
+// shortcut: a repeated run sends the text only, not files attached to the first; upgrade when an automation action takes files.
 
 export * as KeteLoop from "./loop.js"
 
 import { define } from "@opencode/plugin/effect/plugin"
 import { Effect } from "effect"
-import { Schedule } from "../schedule.js"
+import { Automation } from "../automation.js"
 
-/** Marks a schedule as a loop, for `/loop stop`. */
+/** Marks an automation as a loop, for `/loop stop`. */
 const NAME = "/loop"
 const MINUTE = 60_000
 const UNITS = { s: ["second", 1_000], m: ["minute", MINUTE], h: ["hour", 60 * MINUTE], d: ["day", 24 * 60 * MINUTE] } as const
@@ -38,14 +38,14 @@ const parse = Effect.fnUntraced(function* (text: string) {
   const millis = count * size
   if (millis < MINUTE) return yield* fail("The shortest interval for /loop is 1 minute.")
   if (millis >= 24 * 60 * MINUTE)
-    return yield* fail("A loop ends after 24 hours, so its interval must be shorter. Use /schedule for longer ones.")
+    return yield* fail("A loop ends after 24 hours, so its interval must be shorter. Use /automation for longer ones.")
   return { every: `${count} ${unit}${count === 1 ? "" : "s"}`, task }
 })
 
 export const Plugin = define({
   id: "kete.loop",
   effect: Effect.fn(function* (ctx) {
-    const schedules = yield* Schedule.Service
+    const automations = yield* Automation.Service
     yield* ctx.command.transform((editor) =>
       editor.add({
         name: "loop",
@@ -53,25 +53,25 @@ export const Plugin = define({
         execute: Effect.fnUntraced(function* (input) {
           const text = input.prompt.text.trim()
           if (/^stop$/i.test(text)) {
-            const loops = (yield* schedules.list({ sessionID: input.sessionID })).filter(
+            const loops = (yield* automations.list({ sessionID: input.sessionID })).filter(
               (row) => row.name === NAME && row.status !== "done",
             )
             if (loops.length === 0) return yield* fail("No loop is running in this session.")
-            yield* Effect.forEach(loops, (row) => schedules.remove(row.id), { discard: true })
+            yield* Effect.forEach(loops, (row) => automations.remove(row.id), { discard: true })
             return
           }
           const { every, task } = yield* parse(text)
-          const row = yield* schedules
+          const row = yield* automations
             .create({
               sessionID: input.sessionID,
               name: NAME,
-              when: { type: "every", every },
-              ends: { after: ENDS },
+              trigger: { type: "every", every },
+              expires: `in ${ENDS}`,
               action: { type: "prompt", prompt: task },
             })
             .pipe(
-              Effect.catchTag("Schedule.DisabledError", () =>
-                fail('/loop needs scheduled tasks. Add "experimental": { "schedules": true } to your Kete config.'),
+              Effect.catchTag("Automation.DisabledError", () =>
+                fail('/loop needs automations. Add "automations": true to your Kete config.'),
               ),
             )
           yield* ctx.session
@@ -81,7 +81,7 @@ export const Plugin = define({
               text: `${task}\n\n(This runs again every ${every} for ${ENDS}. /loop stop ends it.)`,
               delivery: input.delivery,
             })
-            .pipe(Effect.tapError(() => schedules.remove(row.id).pipe(Effect.ignore)))
+            .pipe(Effect.tapError(() => automations.remove(row.id).pipe(Effect.ignore)))
         }),
       }),
     )

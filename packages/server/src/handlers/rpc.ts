@@ -1,5 +1,5 @@
 import { Rpc } from "@opencode/core/rpc"
-import { Plugin } from "@opencode/core/plugin"
+import { Plugin } from "@opencode/core/plugin" // kete_change
 import { RpcError, RpcInternalError } from "@opencode/protocol/errors"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -8,7 +8,9 @@ import { Api } from "../api"
 export const RpcHandler = HttpApiBuilder.group(Api, "server.rpc", (handlers) =>
   handlers.handle("rpc.call", ({ params, payload }) =>
     Effect.gen(function* () {
-      yield* Plugin.awaitActivation
+      // kete_change: Kete's own RPCs are part of the runtime (a client asks for the handshake first), so they wait for
+      // the Location's plugins instead of answering "unavailable" while it starts
+      if (params.rpcID.startsWith("kete.")) yield* Plugin.awaitActivation // kete_change
       const rpc = yield* Rpc.Service
       const output = yield* rpc.call(params.rpcID, params.method, payload.input)
       return output === undefined ? {} : { output }

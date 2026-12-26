@@ -365,7 +365,7 @@ export const Plugin = define({
             Predicate.isObject(event.input) && Predicate.hasProperty(event.input, "path") ? event.input.path : undefined
           if (typeof requested !== "string") return
           const output = event.result.output
-          const listing = Predicate.isObject(output) && Predicate.hasProperty(output, "type") && output.type === "list-page"
+          const listing = Predicate.isObject(output) && Predicate.hasProperty(output, "type") && output.type === "directory"
           const target = yield* access.resolve({ path: requested })
           if (target.externalDirectory !== undefined) return
           const resolved = yield* fs.resolve(target.absolute)

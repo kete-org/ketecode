@@ -196,7 +196,7 @@ export const applyPolicy = Effect.fnUntraced(function* (lookup: PolicyLookup, ev
     const rules: Permission.Ruleset =
       agent === undefined
         ? [{ action: "*", resource: "*", effect: "deny" }]
-        : Permission.merge(agent.permissions, (Option.isSome(session) ? session.value.permissions : undefined) ?? [])
+        : [...agent.permissions, ...((Option.isSome(session) ? session.value.permissions : undefined) ?? [])]
     if (KetePermissionCeiling.decide(event.action, event.resources, rules) !== "allow") event.effect = "ask"
   }
 

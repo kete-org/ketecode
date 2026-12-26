@@ -34,7 +34,7 @@ Lets subagents (and, by extension, workflow steps) work in parallel without step
 - `subagent` tool with `worktree: true`, or `kete.subagents.worktree: "background"` for background+editing subagents (`packages/core/src/tool/plugin/subagent.ts:183-201`, decided by `KeteSubagents.worktree`, see subagents card).
 - `workflow` tool step with `worktree: true` (`packages/core/src/kete/workflows.ts:48-49` schema, `:297` passthrough) — same worktree machinery, one layer up.
 - Model's `session_move` tool, gated by `kete/session-move.ts` (`isSessionMove`, `:27`, hooked at `execute.before`, `:54-100`).
-- Any `write` tool call, gated by `kete/stale-write.ts` (`execute.before`/`execute.after` hooks, `:94-129`).
+- Any `write` tool call, gated by `kete/stale-write.ts` (`execute.before`/`execute.after` hooks).
 - `kete.worktrees.Plugin` startup: wraps the `git` `WorktreeStrategies.Strategy` and sweeps orphaned worktrees (`worktrees.ts:383-400`).
 
 ## Key files

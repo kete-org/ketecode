@@ -1,6 +1,6 @@
 // The real wire requests, end to end: each `@opencode/ai` provider package the `kete` provider uses
 // (Anthropic, OpenAI Responses and Chat, Gemini, OpenRouter), pointed at a gateway route, builds a
-// multi-turn tool-loop request with replayed history; `LLMClient` sends it through
+// multi-turn tool-loop request with replayed history; `AI` sends it through
 // `KeteJobRequest.layer` over a fake HTTP client. A request that reaches the fake passed every
 // local check — the gateway's route, header and query allowlists, pre-checks, output clamp and
 // strict schema — so these tests catch drift between what the runtime really sends and what the
@@ -8,11 +8,13 @@
 import { describe, expect } from "bun:test"
 import { Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http"
-import { ai, LLMClient, Message, ToolCallPart, ToolDefinition, type LanguageModel } from "@opencode/ai/effect"
+import { AI, ai, Message, ToolCallPart, ToolDefinition, type LanguageModel } from "@opencode/ai/effect"
 import * as Anthropic from "@opencode/ai/providers/anthropic"
 import * as Google from "@opencode/ai/providers/google"
 import * as OpenAI from "@opencode/ai/providers/openai"
+import * as OpenAIChat from "@opencode/ai/providers/openai/chat"
 import * as OpenRouter from "@opencode/ai/providers/openrouter"
+import { AIHttpClient } from "@opencode/core/effect/app-node-platform"
 import { KeteJobRequest } from "@opencode/core/kete/job-request"
 import { it } from "../lib/effect"
 
@@ -53,14 +55,13 @@ const tool = ToolDefinition.make({
 function request(
   model: LanguageModel,
   reasoning: Record<string, Record<string, unknown>>,
-  extra: Partial<Parameters<typeof ai.request>[0]> = {},
+  extra: { readonly messages?: ReadonlyArray<Message>; readonly native?: Record<string, unknown> } = {},
 ) {
   return ai.request({
-    id: "job_req",
     model,
     system: "You are a careful engineer.",
     tools: [tool],
-    generation: { maxTokens: 64_000 },
+    maxTokens: 64_000,
     messages: [
       Message.user("Fix the failing test."),
       Message.assistant([
@@ -86,11 +87,13 @@ const withoutReasoning = [
 ]
 
 const send = (calls: Call[], llm: ReturnType<typeof ai.request>) =>
-  LLMClient.generate(llm).pipe(
+  ai.generate(llm).pipe(
     Effect.exit,
     Effect.provide(
-      LLMClient.layer.pipe(
-        Layer.provide(KeteJobRequest.layer({ maxOutputTokens: 32_000 }).pipe(Layer.provide(fakeHttpClient(calls)))),
+      AI.layer.pipe(
+        Layer.provide(Layer.effect(HttpClient.HttpClient, Effect.service(AIHttpClient))),
+        Layer.provide(KeteJobRequest.layer({ maxOutputTokens: 32_000 })),
+        Layer.provide(fakeHttpClient(calls)),
       ),
     ),
   )
@@ -108,7 +111,7 @@ describe("job-mode wire requests from the real provider packages", () => {
             model,
             { anthropic: { signature: "sig_1" } },
             {
-              providerOptions: { thinking: { type: "enabled", budgetTokens: 63_999 } },
+              native: { thinking: { type: "enabled", budgetTokens: 63_999 } },
             },
           ),
         )
@@ -146,6 +149,10 @@ describe("job-mode wire requests from the real provider packages", () => {
       expect(calls).toHaveLength(1)
       expect(new URL(calls[0]!.url).pathname).toBe("/openai/v1/responses")
       expect(calls[0]!.headers.get("openai-beta")).toBeNull()
+      // The gateway's schema has no `status` on a replayed function call.
+      const replayed = (calls[0]!.body["input"] as Record<string, unknown>[]).find((item) => item["type"] === "function_call")
+      expect(replayed).toMatchObject({ call_id: "call_1", name: "read_file" })
+      expect(replayed).not.toHaveProperty("status")
       expect(calls[0]!.body["store"]).toBe(false)
       expect(calls[0]!.body["max_output_tokens"]).toBe(32_000)
     }),
@@ -154,7 +161,7 @@ describe("job-mode wire requests from the real provider packages", () => {
   it.effect("OpenAI Chat: sent with the output limit clamped", () =>
     Effect.gen(function* () {
       const calls: Call[] = []
-      const model = OpenAI.chatModel("gpt-4.1", { apiKey: key, baseURL: `${gateway}/openai/v1` })
+      const model = OpenAIChat.model("gpt-4.1", { apiKey: key, baseURL: `${gateway}/openai/v1` })
       // Native OpenAI Chat streams no reasoning, so a job's own history has none to replay.
       yield* send(calls, request(model, {}, { messages: withoutReasoning }))
       expect(calls).toHaveLength(1)
@@ -171,7 +178,7 @@ describe("job-mode wire requests from the real provider packages", () => {
     () =>
       Effect.gen(function* () {
         const calls: Call[] = []
-        const model = OpenAI.chatModel("gpt-4.1", { apiKey: key, baseURL: `${gateway}/openai/v1` })
+        const model = OpenAIChat.model("gpt-4.1", { apiKey: key, baseURL: `${gateway}/openai/v1` })
         const exit = yield* send(calls, request(model, {}))
         expect(String(exit)).toContain("messages[2].reasoning_content isn't allowed")
         expect(calls).toHaveLength(0)

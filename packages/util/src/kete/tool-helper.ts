@@ -7,7 +7,7 @@
 export * as KeteToolHelper from "./tool-helper.js"
 
 import { isArrayNonEmpty } from "effect/Array"
-import { Cause, Deferred, Duration, Effect, Exit, PlatformError, Predicate, Queue, Sink, Stream } from "effect"
+import { Cause, Deferred, Duration, Effect, Exit, PlatformError, Predicate, Queue, Record, Redacted, Sink, Stream } from "effect"
 import type { Scope } from "effect"
 import { ChildProcess } from "effect/process"
 import { ExitCode, makeHandle, ProcessId, type ChildProcessHandle } from "effect/process/ChildProcessSpawner"
@@ -112,9 +112,13 @@ const flatten = (command: ChildProcess.Command) => {
 // --- env / stdio normalization (mirrors cross-spawn-spawner.ts's semantics) -----------------
 
 function effectiveEnv(opts: ChildProcess.CommandOptions): Record<string, string | undefined> {
-  if (opts.extendEnv) return { ...globalThis.process.env, ...opts.env }
-  return opts.env ?? globalThis.process.env
+  if (!opts.env) return globalThis.process.env
+  const env = Record.map(opts.env, (value) => (value === undefined ? undefined : unwrap(value)))
+  return opts.extendEnv ? { ...globalThis.process.env, ...env } : env
 }
+
+/** A `Redacted` word (a secret upstream keeps out of logs) as the helper needs it. */
+const unwrap = (value: string | Redacted.Redacted<string>) => (Redacted.isRedacted(value) ? Redacted.value(value) : value)
 
 /** Keeps only names the helper's HELLO reply allows (D6); the helper refuses any stray name too. */
 function filterEnv(env: Record<string, string | undefined>, allow: ReadonlySet<string>): Array<Protocol.EnvPair> {
@@ -671,7 +675,7 @@ export function runner(options: Options): Interface {
     Effect.fnUntraced(function* (command) {
       switch (command._tag) {
         case "StandardCommand": {
-          const argv = shellArgv(command.options, command.command, command.args)
+          const argv = shellArgv(command.options, command.command, command.args.map(unwrap))
           return yield* spawnStandard(command, options, argv, undefined)
         }
         case "PipedCommand": {
@@ -689,7 +693,7 @@ export function runner(options: Options): Interface {
             // previous stage. Don't also `yield*` `handle` directly here: Effects aren't
             // memoized, so that would spawn the previous stage a second time.
             const stream = Stream.unwrap(Effect.map(handle, (h) => source(h, opt.from)))
-            const argv = shellArgv(next.options, next.command, next.args)
+            const argv = shellArgv(next.options, next.command, next.args.map(unwrap))
             const config: ChildProcess.StdinConfig = { stream, encoding: "utf-8", endOnDone: true }
             handle = spawnStandard(next, options, argv, config)
           }

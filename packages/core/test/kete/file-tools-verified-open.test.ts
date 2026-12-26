@@ -6,6 +6,8 @@ import os from "os"
 import path from "path"
 import { describe, expect } from "bun:test"
 import { Effect, Layer } from "effect"
+import { FileWrite } from "@opencode/core/file-write"
+import { Flag } from "@opencode/core/flag"
 import { FileMutation } from "@opencode/core/file-mutation"
 import { Formatter } from "@opencode/core/formatter"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
@@ -28,7 +30,7 @@ import { toolIdentity, executeTool, registerToolPlugin } from "../lib/tool"
 const writeToolNode = makeLocationNode({
   name: "test/verified-open-write-tool-plugin",
   layer: Layer.effectDiscard(registerToolPlugin(WriteTool.Plugin)),
-  deps: [Tool.node, FileAccess.node, FileMutation.node, Environment.node, Formatter.node, Permission.node],
+  deps: [Tool.node, FileAccess.node, FileMutation.node, Environment.node, FileWrite.node, Flag.node, Formatter.node, Permission.node],
 })
 
 const sessionID = Session.ID.make("ses_verified_open_tool_test")

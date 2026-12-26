@@ -23,6 +23,11 @@ describe("KeteSkillLock", () => {
     expect(await readdir(scope)).toEqual(["skills.lock.json"])
   })
 
+  test("keeps a marketplace entry's version", async () => {
+    await KeteSkillLock.upsert(scope, "a", { ...entry("1"), source: "marketplace:a", version: "1.2.0" })
+    expect((await KeteSkillLock.read(scope)).skills.a!.version).toBe("1.2.0")
+  })
+
   test("an unknown version or invalid file is refused and left alone", async () => {
     const text = JSON.stringify({ version: 2, skills: {} })
     await writeFile(KeteSkillLock.file(scope), text)

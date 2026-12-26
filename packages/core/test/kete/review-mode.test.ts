@@ -167,7 +167,7 @@ describe("review mode: install", () => {
     })
     return { ctx, tools, hooks }
   }
-  const environment = Environment.Service.of({ files: {} as any, spawner: undefined as any })
+  const environment = Environment.Service.of({ files: {} as any, spawner: undefined as any } as any)
   const install = (ctx: Plugin.Context, review?: KeteReview.Spec) =>
     Effect.runPromise(
       Effect.scoped(KeteReviewMode.install(ctx, review ? { review, record: async () => {} } : {})).pipe(

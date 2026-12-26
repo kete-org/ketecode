@@ -117,6 +117,8 @@ export interface Lookup {
   readonly config: Effect.Effect<ConfigKete.Info | undefined>
   readonly processEnv?: Environment
   readonly platform?: NodeJS.Platform
+  /** Nobody is there whatever the session says (an automation's command). */
+  readonly unattended?: boolean
 }
 
 /** `env` filtered for a command the agent runs in `sessionID`: unattended if the session family is
@@ -124,7 +126,7 @@ export interface Lookup {
 export const forSession = Effect.fnUntraced(function* (lookup: Lookup, sessionID: SessionSchema.ID, env: Environment) {
   const jobMode = KeteJobMode.enabled(lookup.processEnv ?? process.env)
   const state = jobMode ? undefined : yield* KeteUnattendedPolicy.resolve(lookup.session, sessionID)
-  const unattended = jobMode || state?.kind === "unattended"
+  const unattended = lookup.unattended || jobMode || state?.kind === "unattended"
   const passEnv = unattended ? (yield* lookup.config)?.unattended?.passEnv : undefined
   // Marks the shell as the agent's, so `kete share` started from it is refused (KeteEnv.inAgentShell).
   const result: Environment = { ...filter(env, { unattended, passEnv, platform: lookup.platform }), [KeteEnv.agentShell]: "1" }

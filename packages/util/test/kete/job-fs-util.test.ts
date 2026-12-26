@@ -58,7 +58,7 @@ describe("routed reads inside the working tree", () => {
     expect(new TextDecoder().decode(await Effect.runPromise(util.readFile(path.join(base, "src", "a.ts"))))).toBe("a")
     expect(await Effect.runPromise(util.readJson(path.join(base, "data.json")))).toEqual({ a: 1 })
     expect((await Effect.runPromise(util.readDirectory(path.join(base, "src"))))).toEqual(["a.ts"])
-    expect(await Effect.runPromise(util.readDirectoryEntries(path.join(base, "src")))).toEqual([{ name: "a.ts", type: "file" }])
+    expect(await Effect.runPromise(util.readDirectoryEntries(path.join(base, "src")))).toEqual([{ name: "a.ts", type: "File" }])
   })
 
   test("a symlinked AGENTS.md is skipped, never followed", async () => {
