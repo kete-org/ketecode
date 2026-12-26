@@ -11,6 +11,7 @@ import { LocationProvider, useLocation } from "../../src/context/location"
 import { PermissionProvider } from "../../src/context/permission"
 import { RouteProvider, useRoute } from "../../src/context/route"
 import { ThemeProvider } from "../../src/context/theme"
+import { StorageProvider } from "../../src/context/storage" // kete_change
 import { ToastProvider } from "../../src/ui/toast"
 import { DialogProvider, useDialog } from "../../src/ui/dialog"
 import type { ModelPreference } from "../../src/model-preference"
@@ -18,6 +19,7 @@ import { tmpdir } from "./fixture"
 import { createApi, createEventStream, createFetch, directory, json, type FetchHandler } from "./tui-client"
 import { TestTuiContexts } from "./tui-environment"
 import { createTuiResolvedConfig } from "./tui-runtime"
+import { until } from "./turn"
 
 export async function renderLocal(
   input: {
@@ -26,6 +28,7 @@ export async function renderLocal(
     sessions?: SessionInfo[]
     preferences?: Partial<ModelPreference>
     args?: Args
+    config?: Parameters<typeof createTuiResolvedConfig>[0]
     fetch?: FetchHandler
   } = {},
 ) {
@@ -60,7 +63,7 @@ export async function renderLocal(
     () => (
       <TestTuiContexts paths={{ state: temporary.path }}>
         <ArgsProvider {...input.args}>
-          <ConfigProvider config={createTuiResolvedConfig()}>
+          <ConfigProvider config={createTuiResolvedConfig(input.config)}>
             <Keymap.Provider>
               <ThemeProvider mode="dark" source={{ discover: async () => ({}) }}>
                 <ToastProvider>
@@ -68,6 +71,8 @@ export async function renderLocal(
                     <ClientProvider api={createApi(calls.fetch)}>
                       <DataProvider directory={directory}>
                         <LocationProvider>
+                          {/* kete_change: the model dialog keeps local-model warnings in storage */}
+                          <StorageProvider>
                           <PermissionProvider>
                             <LocalProvider>
                               <DialogProvider>
@@ -75,6 +80,7 @@ export async function renderLocal(
                               </DialogProvider>
                             </LocalProvider>
                           </PermissionProvider>
+                          </StorageProvider>{/* kete_change */}
                         </LocationProvider>
                       </DataProvider>
                     </ClientProvider>
@@ -106,13 +112,7 @@ export async function renderLocal(
   }
 }
 
-async function waitForModel(ready: () => boolean) {
-  const started = Date.now()
-  while (!ready()) {
-    if (Date.now() - started > 2_000) throw new Error("Timed out waiting for local model data")
-    await Bun.sleep(10)
-  }
-}
+const waitForModel = until
 
 export function model(id: string, variants: string[] = []): ModelInfo {
   return {

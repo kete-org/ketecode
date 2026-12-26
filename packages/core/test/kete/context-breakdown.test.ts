@@ -3,15 +3,16 @@
 // when `execute` is denied, a session of another folder is refused, and nothing but sizes and names
 // leaves the service.
 import { describe, expect, test } from "bun:test"
-import { LLMClient, LanguageModel, ToolDefinition } from "@opencode/ai/effect"
-import { OpenAIChat } from "@opencode/ai/protocols"
+import { LanguageModel, ToolDefinition } from "@opencode/ai/effect"
+import { ChatCompletions } from "@opencode/ai/apis"
+import { TestAI } from "@opencode/ai/testing"
 import { Agent } from "@opencode/core/agent"
 import { Bus } from "@opencode/core/bus"
 import { CHARACTERS_PER_TOKEN, CodeModeCatalog } from "@opencode/core/codemode/catalog"
 import { CodeModeInstructions } from "@opencode/core/codemode/instructions"
 import { Database } from "@opencode/core/database/database"
 import { AppNodeBuilder } from "@opencode/core/effect/app-node-builder"
-import { llmClient } from "@opencode/core/effect/app-node-platform"
+import { aiClient } from "@opencode/core/effect/app-node-platform"
 import { InstructionDiscovery } from "@opencode/core/instruction-discovery"
 import { InstructionBuiltIns } from "@opencode/core/instructions/builtins"
 import { Instructions } from "@opencode/core/instructions/index"
@@ -19,6 +20,7 @@ import { KeteAutoMemory } from "@opencode/core/kete/auto-memory"
 import { KeteContextBreakdown } from "@opencode/core/kete/context-breakdown"
 import { Location } from "@opencode/core/location"
 import { McpInstructions } from "@opencode/core/mcp/instructions"
+import { Permission } from "@opencode/core/permission"
 import { Project } from "@opencode/core/project"
 import { ReferenceInstructions } from "@opencode/core/reference/instructions"
 import { AbsolutePath } from "@opencode/core/schema"
@@ -70,8 +72,9 @@ const direct = [
 const execute = ToolDefinition.make({ name: "execute", description: "Run code", inputSchema: { type: "object" } })
 
 
-const language = LanguageModel.make({ id: "any", provider: "test", route: OpenAIChat.route })
+const language = LanguageModel.make({ id: "any", provider: "test", api: ChatCompletions.with({ baseURL: "https://api.test/v1", metadataKey: "openai" }) })
 const models = Layer.mock(SessionRunnerModel.Service)({
+  select: (session) => Effect.fail(new SessionRunnerModel.ModelNotSelectedError({ sessionID: session.id })),
   resolve: () =>
     Effect.succeed(
       SessionRunnerModel.resolved(language, {
@@ -85,9 +88,7 @@ const models = Layer.mock(SessionRunnerModel.Service)({
 const tools = Layer.mock(Tool.Service, {
   snapshot: (permissions) =>
     Effect.sync(() => {
-      const rules = permissions ?? []
-      // The registry's own rule: the last rule that matches `execute` decides.
-      const denied = rules.findLast((rule) => rule.action === "execute")?.effect === "deny"
+      const denied = permissions !== undefined && Permission.Policy.isActionDenied(permissions, "execute")
       return {
         ...(denied ? {} : { codeModeCatalog: catalog }),
         definitions: denied ? direct : [...direct, execute],
@@ -109,19 +110,19 @@ const it = testEffect(
       InstructionBuiltIns.node,
       SessionContext.node,
       PluginHooks.node,
-      llmClient,
+      aiClient,
       KeteContextBreakdown.node,
     ]),
     [
       Bus.node.replace(Bus.configured({ persist: true })),
-      llmClient.replace(Layer.mock(LLMClient.Service)({})),
+      aiClient.replace(TestAI.layer({})),
       SessionRunnerModel.node.replace(models),
       InstructionBuiltIns.node.replace(
         Layer.mock(InstructionBuiltIns.Service, { load: () => Effect.succeed(source("core/environment", ENV)) }),
       ),
       InstructionDiscovery.node.replace(
         Layer.mock(InstructionDiscovery.Service, {
-          project: true,
+          project: true, claude: false,
           global: true,
           list: () => Effect.succeed([FILE]),
           load: () =>

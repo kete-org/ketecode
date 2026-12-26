@@ -28,7 +28,9 @@ import microsoftOfficeRenderer from "./microsoft-office/renderer"
 import sources from "./sources"
 import sourcesRenderer from "./sources/renderer"
 import goal from "./goal"
+import mcpApp from "./mcp-app"
 import goalRenderer from "./goal/renderer"
+import mcpAppRenderer from "./mcp-app/renderer"
 import keteAccount from "./kete/account" // kete_change
 import keteAccountRenderer from "./kete/account/renderer" // kete_change
 
@@ -54,5 +56,6 @@ export const builtins = compose({
   "microsoft-office": { ...microsoftOffice, windowEntry: eager(microsoftOfficeRenderer) },
   sources: { ...sources, windowEntry: eager(sourcesRenderer) },
   goal: { ...goal, windowEntry: eager(goalRenderer) },
+  "mcp-app": { ...mcpApp, windowEntry: eager(mcpAppRenderer) },
   "kete-account": { ...keteAccount, windowEntry: eager(keteAccountRenderer) }, // kete_change
 })

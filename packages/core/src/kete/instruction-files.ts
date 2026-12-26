@@ -8,7 +8,9 @@ export * as KeteInstructionFiles from "./instruction-files.js"
 
 import { dirname } from "path"
 import { FSUtil } from "@opencode/util/fs-util"
-import { Effect } from "effect"
+import { Global } from "@opencode/util/global"
+import { Effect, Option } from "effect"
+import os from "os"
 import { KeteMemoryImports } from "./memory-imports.js"
 
 /** The real path of `file` (an AGENTS.md as found, possibly a symlink) when it may be loaded, else undefined. */
@@ -27,3 +29,14 @@ export const allowed = Effect.fn("KeteInstructionFiles.allowed")(function* (
   yield* Effect.logWarning("instruction file skipped", { path: file, reason: "it links outside its folder or to a non-markdown file" })
   return undefined
 })
+
+export type Allow = (file: string) => Effect.Effect<string | undefined>
+
+/** `allowed` for the files of a project at `root`, for a layer that reads them later. */
+export const guard = (root: string): Effect.Effect<Allow, never, FSUtil.Service> =>
+  Effect.gen(function* () {
+    const fs = yield* FSUtil.Service
+    const global = yield* Effect.serviceOption(Global.Service)
+    const home = Option.match(global, { onNone: () => os.homedir(), onSome: (item) => item.home })
+    return (file) => allowed(fs, file, root, home)
+  })

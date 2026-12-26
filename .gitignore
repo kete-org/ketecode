@@ -1,7 +1,6 @@
 .DS_Store
 node_modules
 .worktrees
-.sst
 .env
 .env.local
 .idea
@@ -40,3 +39,6 @@ tsconfig.tsbuildinfo
 # kete_change start: local status reports are never committed
 docs/status/
 # kete_change end
+
+# Legal drafts pending review are kept outside the repository; never copy them in.
+legal-drafts-private/

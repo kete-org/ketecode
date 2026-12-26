@@ -421,6 +421,8 @@ export function make(deps: Deps, configDirectory: string) {
       method === "curl"
         ? installVersion(version.trim().replace(/^v/, ""))
         : Effect.fail(new UpdateError("managed", method === "brew" ? managedMessages.homebrew : managedMessages.npm)),
+    // Every way a copy is managed is already reported by `check` and refused by `upgrade`.
+    managed: () => Effect.succeed(undefined),
     removal: () => undefined,
   })
 }

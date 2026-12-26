@@ -126,6 +126,10 @@ A policy denying `sandbox_network` stops commands from asking for network access
 - macOS's per-user cache directory (`/private/var/folders/…/C`) is writable (Apple's tools need it),
   so it is a place a command could leave something for later, like the package caches.
 
+- **Other machines.** A command that runs on another machine (a paired machine or a workspace) can't be held by this
+  computer's sandbox, so it counts as running without one: refused when the sandbox is required and in Work mode,
+  otherwise it passes the `sandbox_off` check.
+- Shell commands that automations run are sandboxed like the agent's, and are refused where a person would have to approve.
 - Only the agent's shell commands. Your own terminal and `!` commands, MCP servers, formatters,
   language servers and Kete Code's own git calls run as before.
 - On Linux, a nested repository or submodule checkout's own `.git` file or folder isn't protected:

@@ -69,7 +69,7 @@ export const granted = Effect.fnUntraced(function* (
   if (folders.length === 0) return
   const info = Option.getOrUndefined(yield* lookup.session(event.sessionID))
   const agent = yield* lookup.agent(event.agent ?? info?.agent)
-  const rules = [...Permission.merge(agent?.permissions ?? [], info?.permissions ?? []), ...(yield* lookup.approved)]
+  const rules = [...(agent?.permissions ?? []), ...(info?.permissions ?? []), ...(yield* lookup.approved)]
   const base = (yield* lookup.context).base
   let loosened = false
   for (const resource of event.resources) {

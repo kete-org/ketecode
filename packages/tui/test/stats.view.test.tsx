@@ -11,7 +11,7 @@ test("stats shows only this year and returns after errors or success", async () 
   // Other app tests can leave a home draft in the process-wide stash.
   takeDraft(undefined)
   await using state = await tmpdir()
-  const setup = await createTestRenderer({ width: 100, height: 34, kittyKeyboard: true })
+  const setup = await createTestRenderer({ width: 100, height: 34, kittyKeyboard: true, targetFps: 60 })
   await setup.renderer.setupTerminal()
   setup.renderer.start()
   const requests: URL[] = []
@@ -38,6 +38,7 @@ test("stats shows only this year and returns after errors or success", async () 
   }, createEventStream())
   const server = Bun.serve({ port: 0, idleTimeout: 0, fetch: (request) => calls.fetch(request) })
   const { run } = await import("../src/app")
+  const ready = Promise.withResolvers<void>()
   const task = Effect.runPromise(
     run({
       app: { name: "test", version: "test", channel: "test" },
@@ -47,12 +48,13 @@ test("stats shows only this year and returns after errors or success", async () 
         update: async () => ({}),
       },
       packages: { prepare: async () => ({ directory: "" }) },
-      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: () => {} }),
+      terminalHandoff: async () => ({ renderer: setup.renderer, mode: "dark", complete: ready.resolve }),
       args: {},
       log: () => {},
     }).pipe(Effect.provide(Global.layerWith({ state: state.path })), Effect.provide(FileSystem.layerNoop({}))),
   )
   try {
+    await Promise.race([ready.promise, task])
     await setup.waitForFrame((frame) => frame.includes("commands"))
     await setup.mockInput.typeText("/stats")
     await setup.waitForFrame((frame) => frame.includes("Usage statistics"))

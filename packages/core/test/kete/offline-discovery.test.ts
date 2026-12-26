@@ -53,7 +53,7 @@ const run = (id: ID, host: string, offline: boolean) =>
     ])
     const fake = recording()
     const plugin = yield* Plugin.Service
-    const pluginHost = yield* PluginHost.make(plugin)
+    const pluginHost = yield* PluginHost.make(plugin, "test")
     yield* plugins[id](`http://${host}:1`, "1 hour")
       .effect(pluginHost)
       .pipe(Effect.provideService(HttpClient.HttpClient, fake.client))

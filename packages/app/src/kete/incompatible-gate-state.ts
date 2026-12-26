@@ -7,9 +7,10 @@ export function coveredServer(input: {
   route: { readonly type: string }
   selected: string | undefined
   visible: readonly string[]
-  health: Readonly<Record<string, { readonly incompatible?: boolean } | undefined>>
+  health: Readonly<Record<string, { readonly type: string } | undefined>>
 }): string | undefined {
   if (input.route.type === "session" || input.route.type === "draft" || input.route.type === "settings") return
   const key = input.visible.find((visible) => visible === input.selected) ?? input.visible[0]
-  return key !== undefined && input.health[key]?.incompatible ? key : undefined
+
+  return key !== undefined && input.health[key]?.type === "incompatible" ? key : undefined
 }

@@ -44,8 +44,12 @@ async function lines(turn: V2Event[], options: { stream?: boolean; thinking?: bo
     prompt = request.id
     values.push(event("session.inbox.delivered", { inboxID: prompt }), ...turn)
     wake?.()
-    return { id: prompt }
+    return { id: prompt, time: { created: 1 } }
   }) as never)
+  // Nothing runs in the background after the turn, so the run ends with it.
+  spyOn(client.experimental.job, "list").mockImplementation((async () => []) as never)
+  spyOn(client.session.inbox, "list").mockImplementation((async () => []) as never)
+  spyOn(client.session, "active").mockImplementation((async () => ({})) as never)
   return captured(async () => {
     const stream = options.stream === false ? undefined : KeteRunStream.make(() => 1000)
     await runNonInteractivePrompt({
@@ -58,7 +62,8 @@ async function lines(turn: V2Event[], options: { stream?: boolean; thinking?: bo
       format: "json",
       stream,
       auto: false,
-      attached: true,
+      standalone: false,
+      signal: new AbortController().signal,
       renderTool: async () => {},
       renderToolError: async () => {},
     })

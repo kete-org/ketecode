@@ -14,7 +14,18 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
   `result` line: status, exit code, answer, cost, tokens and duration. `--format json` is unchanged. See
   `docs/run-output.md`.
 - **Repeat a task:** `/loop 10m check the build` runs a task now and again every 10 minutes for a day, and
-  `/loop stop` ends it. It needs `"experimental": { "schedules": true }` in your config. See `docs/loop.md`.
+  `/loop stop` ends it. It needs `"automations": true` in your config. See `docs/loop.md`.
+- **Updated to OpenCode v2.5.1**, with its fixes and features. What to know:
+  - **Automations** (`/automation`) replace scheduled tasks. They are off until you set `"automations": true`; the older
+    `experimental.schedules` setting still turns them on. Commands they run have your credentials removed and stay in the
+    OS sandbox.
+  - **Subagents always run in the background**, and their report comes back when they finish. With
+    `kete.subagents.worktree: "background"`, every subagent that may edit files now gets its own worktree.
+  - **Plugins you follow by range, `@latest` or a Git branch update themselves**, checked once a day. Pin an exact version
+    to stop that.
+  - **More settings wait for folder trust:** a project's `identities` (which can run a command) and `experimental` settings
+    that reach other machines, other sessions or stored secrets. See `docs/folder-trust.md`.
+  - **Commands on another machine** count as unsandboxed: refused when the sandbox is required and in Work mode.
 - **Raise or lower reasoning effort:** Alt+. and Alt+, step the model variant up and down and stop at
   the ends (Ctrl+T still cycles). See `docs/terminal-keys.md`.
 - **`/keymap debug`** shows, for each key you press, the key Kete read, the raw bytes and the command

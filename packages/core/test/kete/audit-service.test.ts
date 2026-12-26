@@ -257,7 +257,7 @@ describe("KeteAudit with the permission service", () => {
         id: "call_2",
         input: { command: "bun test", workdir: "/project" },
         status: "completed",
-        result: { output: { exit: 0, truncated: false, output: "ok", status: "completed" } },
+        result: { output: { exitCode: 0, output: "ok" }, metadata: { status: "completed", truncated: false, exit: 0 } },
       } as any)
 
       const started = { id: "evt_1", type: "session.step.started", created: 0, data: { sessionID: root, assistantMessageID: "msg_1", agent: "rootAgent", model: { id: "sonnet", providerID: "anthropic" }, started: 0 }, durable: { aggregateID: "agg", seq: 1, version: 1 } } as any

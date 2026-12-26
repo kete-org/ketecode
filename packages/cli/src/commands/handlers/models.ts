@@ -5,6 +5,7 @@ import { EOL } from "node:os"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { ServerConnection } from "../../services/server-connection"
+import { waitForPlugins } from "../../services/plugin-startup"
 import { KeteModelsList } from "../../kete/models-list" // kete_change
 
 export default Runtime.handler(
@@ -15,6 +16,7 @@ export default Runtime.handler(
       baseUrl: server.endpoint.url,
       headers: Service.headers(server.endpoint),
     })
+    yield* waitForPlugins(client, process.cwd())
     const response = yield* Effect.promise(() => client.model.list({ location: { directory: process.cwd() } }))
     const models = KeteModelsList.lines(response.data, process.stdout.isTTY === true) // kete_change: local model details on a TTY
     if (models.length > 0) process.stdout.write(models.join(EOL) + EOL)

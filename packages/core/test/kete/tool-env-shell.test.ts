@@ -2,6 +2,8 @@
 // agent runs prints its environment, and the output (what the model would see) is checked. The
 // session environment stands in for the runtime's own (`Shell.create` uses it instead of
 // `process.env` when set), so the test never touches the developer's real variables.
+import { RipgrepBinary } from "@opencode/core/ripgrep/binary"
+import { Flag } from "@opencode/core/flag"
 import { Brand } from "@opencode/util/kete/brand"
 import path from "path"
 import { describe, expect } from "bun:test"
@@ -97,6 +99,10 @@ const shellPluginSupervisor = makeLocationNode({
     Job.node,
     Shell.node,
     ShellSelect.node,
+    Agent.node,
+    Bus.node,
+    Flag.node,
+    RipgrepBinary.node,
     Tool.node,
     Global.node,
     Location.node,

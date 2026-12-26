@@ -4,12 +4,14 @@ import { KeteAttribution } from "@opencode/core/kete/attribution"
 import { Plugin } from "@opencode/core/plugin"
 import { PluginHost } from "@opencode/core/plugin/host"
 import path from "node:path"
-import { CerebrasPlugin } from "@opencode/core/plugin/provider/cerebras"
-import { KiloPlugin } from "@opencode/core/plugin/provider/kilo"
-import { LLMGatewayPlugin } from "@opencode/core/plugin/provider/llmgateway"
-import { NvidiaPlugin } from "@opencode/core/plugin/provider/nvidia"
+import {
+  CerebrasPlugin,
+  KiloPlugin,
+  LLMGatewayPlugin,
+  NvidiaPlugin,
+  ZenmuxPlugin,
+} from "@opencode/core/plugin/provider/attribution"
 import { OpenRouterPlugin } from "@opencode/core/plugin/provider/openrouter"
-import { ZenmuxPlugin } from "@opencode/core/plugin/provider/zenmux"
 import { Provider } from "@opencode/core/provider"
 import { Brand } from "@opencode/util/kete/brand"
 import { testEffect } from "../lib/effect"
@@ -20,7 +22,7 @@ const it = testEffect(PluginTestLayer)
 // The upstream provider plugins, then Kete's, in the order the runtime registers them.
 const addPlugins = Effect.fn(function* () {
   const plugin = yield* Plugin.Service
-  const host = yield* PluginHost.make(plugin)
+  const host = yield* PluginHost.make(plugin, "test")
   for (const item of [OpenRouterPlugin, KiloPlugin, LLMGatewayPlugin, ZenmuxPlugin, NvidiaPlugin, CerebrasPlugin])
     yield* item.effect(host)
   yield* KeteAttribution.Plugin.effect(host)

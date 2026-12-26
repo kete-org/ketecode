@@ -18,13 +18,42 @@ describe("integrationOptions", () => {
     expect(
       integrationOptions([
         integration({ id: "mistral", name: "Mistral" }),
+        integration({ id: "github-copilot", name: "GitHub Copilot" }),
         integration({ id: "openai", name: "OpenAI" }),
         integration({ id: "custom-z", name: "Zebra" }),
+        integration({ id: "claude-agent", name: "Claude Agent" }),
         integration({ id: "anthropic", name: "Anthropic" }),
         integration({ id: "opencode", name: "OpenCode Zen" }),
-        integration({ id: "opencode-go", name: "OpenCode Go" }),
+        integration({
+          id: "opencode-go",
+          name: "OpenCode Go",
+          connections: [{ type: "credential", id: "go", label: "Go", method: "key" }],
+        }),
       ]).map((item) => item.id),
-    ).toEqual(["openai", "anthropic", "mistral", "opencode-go", "opencode", "custom-z"]) // kete_change: Zen/Go not promoted
+    ).toEqual([
+      // kete_change: OpenCode Zen and Go are not promoted
+      "openai",
+      "anthropic",
+      "claude-agent",
+      "github-copilot",
+      "mistral",
+      "opencode-go", // kete_change
+      "opencode", // kete_change
+      "custom-z",
+    ])
+  })
+
+  test("hides OpenCode Go until a Go key is saved", () => {
+    expect(
+      integrationOptions([
+        integration({ id: "opencode", name: "OpenCode Zen" }),
+        integration({
+          id: "opencode-go",
+          name: "OpenCode Go",
+          connections: [{ type: "env", name: "OPENCODE_API_KEY" }],
+        }),
+      ]).map((item) => item.id),
+    ).toEqual(["opencode"])
   })
 })
 

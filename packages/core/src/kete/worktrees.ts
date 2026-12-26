@@ -265,8 +265,7 @@ export const make = Effect.gen(function* () {
 
   /**
    * Describes a finished subagent's worktree for its parent. With `release`, a worktree without
-   * commits or changes is removed with its branch, and the child moves back to its parent's
-   * directory.
+   * commits or changes is removed with its branch; `returnHome` moves the child afterwards.
    */
   const report = Effect.fn("KeteWorktrees.report")(function* (
     childID: SessionSchema.ID,
@@ -288,21 +287,28 @@ export const make = Effect.gen(function* () {
       ),
     )
     if (!released) return describe(record, current.value)
-    const parentID = Option.isSome(child) ? child.value.parentID : undefined
-    if (parentID !== undefined)
-      yield* sessions.get(parentID).pipe(
-        Effect.flatMap((parent) => sessions.move({ sessionID: childID, directory: parent.location.directory })),
-        Effect.catchCause((cause) =>
-          Effect.logWarning("failed to move a subagent back to its parent's directory", { childID, cause }),
-        ),
-      )
     return `<worktree branch="${record.branch}">\nThe subagent changed nothing, so its worktree and branch ${record.branch} were removed.\n</worktree>`
+  })
+
+  /** Moves an idle child whose worktree `report` removed back to its parent's directory. Never fails. */
+  const returnHome = Effect.fn("KeteWorktrees.returnHome")(function* (childID: SessionSchema.ID) {
+    const child = yield* sessions.get(childID).pipe(Effect.option)
+    if (Option.isNone(child) || child.value.parentID === undefined) return
+    const record = owned(child.value)
+    if (record === undefined || (yield* fs.isDir(record.root))) return
+    yield* sessions.get(child.value.parentID).pipe(
+      Effect.flatMap((parent) => sessions.move({ sessionID: childID, directory: parent.location.directory })),
+      Effect.catchCause((cause) =>
+        Effect.logWarning("failed to move a subagent back to its parent's directory", { childID, cause }),
+      ),
+    )
   })
 
   return {
     isolate,
     check,
     report,
+    returnHome,
     sweep,
     leasedTo: (directory: string, sessionID: SessionSchema.ID) => leasedTo(kv, directory, sessionID),
   }

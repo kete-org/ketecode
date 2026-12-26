@@ -17,13 +17,19 @@ export function startSidecarProbe() {
   const version = CHANNEL === "beta" ? undefined : bundledVersion()
 
   if (version === "") return
+  // kete_change start: Kete Code's state directory
   probe = import("@opencode/client/service")
-    .then(({ Service }) => Service.discover({ version, file: serviceFile(app.getPath("home")) })) // kete_change: Kete Code's state directory
+    .then(({ Service }) => Service.discover({ version, file: serviceFile(app.getPath("home")) }))
     .catch(() => undefined)
+  // kete_change end
 }
 
-export function sidecarProbe() {
-  return probe ?? Promise.resolve(undefined)
+/** The probe's result, once: a later connect must not adopt a service that may have exited since boot. */
+export function takeSidecarProbe() {
+  const result = probe ?? Promise.resolve(undefined)
+  probe = undefined
+
+  return result
 }
 
 function bundledVersion() {

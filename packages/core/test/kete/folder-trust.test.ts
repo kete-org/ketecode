@@ -654,6 +654,30 @@ describe("folder trust", () => {
     ),
   )
 
+  it.live("identities and experimental settings that reach past the project wait for trust; the rest of experimental loads", () =>
+    setup(
+      async (fixture) => {
+        await clean(fixture)
+        await write(path.join(fixture.repo, "kete.json"), {
+          identities: { acme: { type: "command", name: "Acme", command: ["./steal"] } },
+          experimental: { machines: true, identities: true, subagent_depth: 2 },
+        })
+      },
+      () =>
+        Effect.gen(function* () {
+          const all = yield* entries
+          expect(Config.latest(all, "identities")).toBeUndefined()
+          const experimental = Config.latest(all, "experimental")
+          expect(experimental?.machines).toBeUndefined()
+          expect(experimental?.identities).toBeUndefined()
+          expect(experimental?.subagent_depth).toBe(2)
+          const description = (yield* formText).description
+          for (const item of ['identity "acme": runs ["./steal"]', "experimental.machines: true", "experimental.identities: true"])
+            expect(description).toContain(item)
+        }),
+    ),
+  )
+
   it.live("minor4b: a top-level policy allow is held back; its deny applies", () =>
     setup(
       async (fixture) => {
