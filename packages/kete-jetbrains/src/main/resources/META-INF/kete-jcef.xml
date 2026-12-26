@@ -1,0 +1,3 @@
+<!-- Loaded only when the IDE has the Web Browser (JCEF) plugin enabled (see plugin.xml). Nothing to register:
+     the dependency itself makes the browser classes visible. -->
+<idea-plugin/>

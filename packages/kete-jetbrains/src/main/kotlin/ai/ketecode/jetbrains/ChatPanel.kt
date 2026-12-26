@@ -168,23 +168,24 @@ class ChatPanel(private val project: Project, parent: Disposable) : Disposable {
         origin = null
         nonce = null
     }
+}
 
-    companion object {
-        /** A plain message with buttons; also what the tool window shows when JCEF isn't available. */
-        fun messagePanel(text: String, vararg buttons: Pair<String, () -> Unit>): JComponent {
-            val panel = JPanel(BorderLayout())
-            panel.border = JBUI.Borders.empty(16)
-            panel.background = UIUtil.getPanelBackground()
-            val label = JBLabel("<html>${com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(text)}</html>")
-            label.verticalAlignment = SwingConstants.TOP
-            panel.add(label, BorderLayout.NORTH)
-            if (buttons.isNotEmpty()) {
-                val row = JPanel(FlowLayout(FlowLayout.LEFT, 0, 8))
-                row.isOpaque = false
-                for ((title, run) in buttons) row.add(JButton(title).apply { addActionListener { run() } })
-                panel.add(row, BorderLayout.CENTER)
-            }
-            return panel
-        }
+/**
+ * A plain message with buttons; also what the tool window shows when JCEF isn't available,
+ * so it stays outside ChatPanel, whose class needs JCEF to load.
+ */
+fun messagePanel(text: String, vararg buttons: Pair<String, () -> Unit>): JComponent {
+    val panel = JPanel(BorderLayout())
+    panel.border = JBUI.Borders.empty(16)
+    panel.background = UIUtil.getPanelBackground()
+    val label = JBLabel("<html>${com.intellij.openapi.util.text.StringUtil.escapeXmlEntities(text)}</html>")
+    label.verticalAlignment = SwingConstants.TOP
+    panel.add(label, BorderLayout.NORTH)
+    if (buttons.isNotEmpty()) {
+        val row = JPanel(FlowLayout(FlowLayout.LEFT, 0, 8))
+        row.isOpaque = false
+        for ((title, run) in buttons) row.add(JButton(title).apply { addActionListener { run() } })
+        panel.add(row, BorderLayout.CENTER)
     }
+    return panel
 }
