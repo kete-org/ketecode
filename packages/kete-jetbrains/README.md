@@ -78,7 +78,8 @@ opens every other link in the system browser.
 There is no JDK on the maintainers' machines, so `.github/workflows/kete-jetbrains.yml` is the
 compiler: it validates the Gradle wrapper, runs `./gradlew buildPlugin test`, the web UI's IDE-host
 tests, and the JetBrains Plugin Verifier against IntelliJ IDEA Community 2024.3 (the oldest supported)
-and 2025.2, and IntelliJ IDEA, PyCharm, WebStorm and GoLand 2026.2.
+and 2025.2, IntelliJ IDEA 2026.2, and PyCharm, WebStorm and GoLand 2026.3. The verifier doesn't notice a
+missing plugin dependency (`PluginDescriptorTest` covers JCEF's), so also open the chat in the newest IDE.
 
 With a JDK 21 locally:
 

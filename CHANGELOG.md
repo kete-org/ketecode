@@ -10,6 +10,7 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
   Kete marketplace after showing its files, scripts and what its publisher says it runs and contacts.
   `--ref 1.2.0` pins a version, and `kete skill list`, `update` and `remove` work on it too. You need to be
   signed in, and your organization's marketplace policy applies.
+- **JetBrains plugin:** the chat opens again in 2026.2 and later IDEs. It failed there with an error in 0.3.0.
 
 ## 0.3.0
 

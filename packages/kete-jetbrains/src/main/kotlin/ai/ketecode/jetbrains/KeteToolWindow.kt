@@ -2,6 +2,7 @@ package ai.ketecode.jetbrains
 
 import com.intellij.openapi.application.ApplicationActivationListener
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.diagnostic.logger
 import com.intellij.openapi.editor.EditorFactory
 import com.intellij.openapi.editor.event.SelectionEvent
 import com.intellij.openapi.editor.event.SelectionListener
@@ -25,11 +26,10 @@ import com.intellij.ui.jcef.JBCefApp
 class KeteToolWindowFactory : ToolWindowFactory, DumbAware {
     override fun createToolWindowContent(project: Project, toolWindow: ToolWindow) {
         val factory = ContentFactory.getInstance()
-        if (!JBCefApp.isSupported()) {
-            val panel = ChatPanel.messagePanel(
-                "This IDE's runtime has no embedded browser (JCEF), so the $DISPLAY_NAME chat can't be shown here. " +
-                    "You can use $DISPLAY_NAME in the IDE's terminal instead, or switch the IDE to a runtime with JCEF " +
-                    "(Help → Find Action → Choose Boot Java Runtime for the IDE).",
+        val problem = browserProblem()
+        if (problem != null) {
+            val panel = messagePanel(
+                "$problem You can also use $DISPLAY_NAME in the IDE's terminal.",
                 "Open in Terminal" to { KeteTerminal.open(project) },
             )
             toolWindow.contentManager.addContent(factory.createContent(panel, null, false))
@@ -42,6 +42,17 @@ class KeteToolWindowFactory : ToolWindowFactory, DumbAware {
         val service = KeteProject.get(project)
         service.attach(chat)
         Disposer.register(chat) { service.detach(chat) }
+    }
+
+    /** Why the chat can't be shown, or null when the embedded browser works. */
+    private fun browserProblem(): String? = try {
+        if (JBCefApp.isSupported()) null
+        else "This IDE's runtime has no embedded browser (JCEF), so the $DISPLAY_NAME chat can't be shown here. " +
+            "Switch the IDE to a runtime with JCEF (Help → Find Action → Choose Boot Java Runtime for the IDE)."
+    } catch (error: LinkageError) {
+        logger<KeteToolWindowFactory>().warn("the IDE's JCEF classes aren't available", error)
+        "The IDE's Web Browser (JCEF) plugin is off, so the $DISPLAY_NAME chat can't be shown here. " +
+            "Turn it on in Settings → Plugins and restart the IDE."
     }
 }
 
