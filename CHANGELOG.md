@@ -6,83 +6,48 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
-- **Live output for scripts and CI:** `kete run --format stream-json` prints text as it is written and ends with a
-  `result` line: status, exit code, answer, cost, tokens and duration. `--format json` is unchanged. See
-  `docs/run-output.md`.
-- **Repeat a task:** `/loop 10m check the build` runs a task now and again every 10 minutes for a day, and
-  `/loop stop` ends it. It needs `"automations": true` in your config. See `docs/loop.md`.
-- **Updated to OpenCode v2.5.1**, with its fixes and features. What to know:
-  - **Automations** (`/automation`) replace scheduled tasks. They are off until you set `"automations": true`; the older
-    `experimental.schedules` setting still turns them on. Commands they run have your credentials removed and stay in the
-    OS sandbox.
-  - **Subagents always run in the background**, and their report comes back when they finish. With
-    `kete.subagents.worktree: "background"`, every subagent that may edit files now gets its own worktree.
-  - **Plugins you follow by range, `@latest` or a Git branch update themselves**, checked once a day. Pin an exact version
-    to stop that.
-  - **More settings wait for folder trust:** a project's `identities` (which can run a command) and `experimental` settings
-    that reach other machines, other sessions or stored secrets. See `docs/folder-trust.md`.
-  - **Commands on another machine** count as unsandboxed: refused when the sandbox is required and in Work mode.
-- **Raise or lower reasoning effort:** Alt+. and Alt+, step the model variant up and down and stop at
-  the ends (Ctrl+T still cycles). See `docs/terminal-keys.md`.
-- **`/keymap debug`** shows, for each key you press, the key Kete read, the raw bytes and the command
-  it ran, to find out why a key does nothing in your terminal.
-- **Search a session:** `<leader>/` or `/find` searches the open session's text, highlights the match
-  and scrolls to it; ↑/↓ (or n/N) walk the matches. See `docs/transcript-search.md`.
-- **Copy one code block:** `/copy` now asks what to copy: the whole reply, one of its code blocks, or the
-  transcript.
-- **Vim keys in the prompt:** `/vim` turns on normal and insert modes with motions, `d`/`c`/`y` with text
-  objects, undo and search; the mode shows in the status line. Off by default. See `docs/vim-mode.md`.
-- **Approve a plan:** in Plan mode the agent ends by presenting its plan. Approve it and the session switches to
-  Accept-edits or Default and carries it out; choose to keep planning and your feedback goes back to the agent.
-- **Output styles:** `kete.outputStyle` changes how the agent writes (`explanatory`, `learning`, `reviewer` or your own).
-  See `docs/output-styles.md`.
-- **Mention MCP resources:** type `@` and pick a server's resource to attach it to the prompt. See `docs/mcp-resources.md`.
-- **More hook events:** `SubagentStop` and `PreCompact`. See `docs/hooks.md`.
-- **Safer file tools:** reading and editing use exactly the file that was checked against your rules, even if another
-  program swaps a folder or link in between.
-- **Fixes:** gateway models keep their own route when the config names a gateway URL.
-- **`/context`** shows how much of the context window each part of the session takes (system prompt,
-  tools, MCP tools, memory files, skills, messages), with the provider's own count of the last request
-  when it reports one, and which MCP tools a denied `execute` keeps out.
-- **`/security-review`** reviews uncommitted changes, a commit, a branch or a pull request for
-  security problems only, on the read-only Security agent, and reports each finding with its severity,
-  location, how it could be exploited and the fix.
-- **Compaction buffer as a share of the window:** `"compaction": { "buffer": "20%" }` keeps that share
-  of each model's context free, so one setting fits small and large windows. Token counts still work.
-- **Clearer tool errors:** when `read` misses because a folder is missing, the error names the nearest
-  folder that exists; when `edit` can't find the text, it shows the file's closest lines or says the
-  change is already there. A model that calls `bash` gets `shell`, with the same permissions.
-- **Web fetch checks every redirect:** each hop is checked against your rules, and a redirect to
-  another site still asks first.
-- **Fixes:** `cd '$name'` (a literal `$` in quotes) is a folder name again, so it no longer asks about
-  the whole file system.
-- **Policies move to a top-level `policies` key:** write policy statements as `"policies": [...]`
-  instead of under `experimental`, and use the `tool.use` action where you used `permission`
-  (`{ "action": "tool.use", "resource": "hooks:*", "effect": "deny" }`). `experimental.policies` and
-  `permission` statements still work. A repository's allow statements under either key wait for
-  folder trust.
-- **More from `instructions`:** the `instructions` config key now also takes glob patterns and URLs,
-  and reloads when they change. A repository's entries that point outside it (a URL, an absolute
-  path, `~` or `..`) wait until you trust the folder, and offline mode doesn't fetch remote ones.
+## 0.3.0
+
+What to know before upgrading:
+
+- **Scheduled tasks are now automations** (`/automation`), off until you set `"automations": true`. The older
+  `experimental.schedules` setting still turns them on.
+- **Subagents always run in the background** and report back when they finish.
+- **Plugins followed by range, `@latest` or a Git branch update themselves** daily. Pin an exact version to stop that.
+- **More project settings wait for folder trust:** `identities`, some `experimental` settings, and `instructions` that
+  point outside the project. See `docs/folder-trust.md`.
+- **Policies move to a top-level `policies` key,** with the `tool.use` action instead of `permission`. The old forms
+  still work.
+
+New:
+
+- **Approve a plan:** Plan mode ends with a plan you approve, or send back with feedback.
+- **`/loop 10m check the build`** repeats a task for a day; needs `"automations": true`. See `docs/loop.md`.
+- **`/security-review`** checks changes, a branch or a pull request for security problems only.
+- **`/context`** shows what fills the context window.
+- **Search a session** with `<leader>/` or `/find`. **`/copy`** can take the reply, one code block or the transcript.
+- **Vim keys in the prompt:** `/vim`. See `docs/vim-mode.md`.
+- **Output styles:** `kete.outputStyle` changes how the agent writes. See `docs/output-styles.md`.
+- **`@` attaches MCP resources** to the prompt. See `docs/mcp-resources.md`.
+- **Reasoning effort:** Alt+. and Alt+, step it up and down. `/keymap debug` shows why a key does nothing.
+- **For scripts and CI:** `kete run --format stream-json`. See `docs/run-output.md`.
+- **Hook events** `SubagentStop` and `PreCompact`. See `docs/hooks.md`.
+- **`instructions`** also takes glob patterns and URLs.
+- **`/diff`** opens beside your session; `f` switches to full screen.
+
+Better:
+
 - **Responses that hit the output limit carry on** instead of stopping mid-way.
-- **Better compaction:** the summary covers the whole conversation and keeps recent messages word
-  for word, and it starts a little earlier to leave room for the reply.
-- **`/diff` opens beside your session;** press `f` to switch between the side panel and full screen.
-  `/copy` now copies the latest reply (the full transcript is still in `/export`).
-- **Long-running commands stay connected:** shell calls and other requests are no longer cut off
-  after five minutes, and a model that pauses while reasoning gets 15 minutes before the stream is
-  treated as stuck.
-- **Fixes:** a custom provider `baseURL` now overrides the catalog's endpoint; edits keep a file's
-  mixed CRLF and LF line endings; MCP results with images, text resources or binary files reach the
-  model correctly; the terminal UI no longer crashes when file watching is unavailable; links in the
-  transcript open when clicked, including wrapped URLs; slash-command suggestions only appear at the
-  start of the prompt; `/models` opens on the model you're using.
-- **Runtime:** `kete` now runs on Bun 1.4.4, with its security fixes for TLS, HTTP, WebSocket and
-  compression, and updated root certificates.
-- **For SDK and plugin authors:** session data and events now name provider replay data `native`
-  (was `state`, `providerState` or `resultState`), key credentials take setup answers in `metadata`
-  (was `configuration`), and the `session.compacted` event is gone. Stored sessions and credentials
-  still load.
+- **Compaction** keeps recent messages word for word, and `"compaction": { "buffer": "20%" }` works for any window size.
+- **Long-running commands** are no longer cut off after five minutes.
+- **Safer file tools and web fetch:** file tools use exactly the file that was checked against your rules, and every
+  redirect is checked too.
+- **Clearer errors** when `read` or `edit` misses.
+- **Fixes:** a custom provider `baseURL` overrides the catalog's; gateway models keep their own route; edits keep mixed
+  line endings; MCP images and files reach the model; links in the transcript open when clicked.
+- Built on OpenCode v2.5.1 and Bun 1.4.4, with its security fixes.
+- **SDK and plugin authors:** provider replay data is now `native` (was `state`, `providerState` or `resultState`), key
+  credentials take setup answers in `metadata` (was `configuration`), and the `session.compacted` event is gone.
 
 ## 0.2.12
 
