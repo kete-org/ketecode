@@ -17,7 +17,7 @@ upstream OpenCode version the source is synced to (`.opencode-version`).
 | GHCR `ghcr.io/kete-org/kete-harness-plugin` | the Kete Code step image for Harness pipelines (`packages/kete-harness-plugin`): a signed linux/amd64 + linux/arm64 index tagged with the release tag (per-arch tags `<tag>-linux-<arch>`) | every tag |
 | GitHub Release on `kete-org/kete-releases` (public) | CLI archives, `install.sh`, `install.ps1`, their `SHA256SUMS`, `SHA256SUMS.sig` (Ed25519), `SHA256SUMS.sigstore.json` (cosign), public notes | every tag, once public distribution is on |
 | Homebrew `kete-org/tap/kete` (`kete-org/homebrew-tap`) | `Formula/kete.rb`: per-platform URLs into `kete-releases` and their SHA-256 | stable tags, once public distribution is on |
-| npm `@ketecode/cli` + `@ketecode/cli-<platform>` | launcher + one package per platform | every tag (pre-releases under the npm tag `next`), once public distribution is on |
+| npm `@ketecode/cli` + `@ketecode/cli-<platform>`, `@ketecode/sdk` | launcher + one package per platform, and the TypeScript SDK | every tag (pre-releases under the npm tag `next`), once public distribution is on |
 | VS Code Marketplace and Open VSX (`ketecode.kete-code`) | the 8 platform `.vsix` files of a released stable tag | **only** when `kete-extension-publish` is run on that tag ([Publish the extension](#publish-the-extension)) |
 | JetBrains Marketplace (`ai.ketecode.kete-code`) | the Marketplace plugin zip (no binary; downloads its verified `kete` on first use) of a released stable tag | **only** when `kete-jetbrains-publish` is run on that tag ([Publish the JetBrains plugin](#publish-the-jetbrains-plugin)) |
 
@@ -97,7 +97,7 @@ Everything below is created by a maintainer; no workflow creates repositories, s
    same scope would also work but is tied to a person; the workflow expects the app.
 3. **npm**: create the npm organization **`ketecode`** (the `@ketecode` scope), and an npm
    **granular access token** with read and write on the `@ketecode` scope (packages
-   `@ketecode/cli` and `@ketecode/cli-*`), 2FA "bypass for automation" as npm requires for CI. Add it to
+   `@ketecode/cli`, `@ketecode/cli-*` and `@ketecode/sdk`), 2FA "bypass for automation" as npm requires for CI. Add it to
    `distribution` as **`NPM_TOKEN`**. Note its expiry. npm provenance is added automatically once
    `kete-org/ketecode` is public (npm refuses provenance from a private repository).
 4. **Update signing key** (what `kete upgrade` verifies; ADR 0009). On a trusted machine:
@@ -422,7 +422,7 @@ When a version must stop spreading before a patch is ready:
   resolve the previous release as latest); never reuse a version number. Users who already upgraded
   keep the version; ship a patch.
 - **Homebrew:** revert the commit in `homebrew-tap` (or wait for the patch release's formula).
-- **npm:** `npm deprecate @ketecode/cli@X.Y.Z "<reason>"` (and the platform packages); `npm unpublish`
+- **npm:** `npm deprecate @ketecode/cli@X.Y.Z "<reason>"` (and the platform packages and `@ketecode/sdk`); `npm unpublish`
   works only within 72 hours and blocks the version number forever. Prefer the patch.
 - **Update signing key compromised:** see step 4 of
   [Public distribution](#public-distribution-one-time-setup).

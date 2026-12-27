@@ -21,6 +21,8 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
   inherited location (`/etc/opencode`, `ai.opencode.managed`) is no longer read. See `docs/managed-settings.md`.
 - **Behind a company proxy:** a certificate Kete Code doesn't trust now fails at once and says how to add your
   company's CA, instead of retrying. `docs/network.md` lists the proxy and certificate settings.
+- **SDKs:** run Kete Code from TypeScript or JavaScript (`npm install @ketecode/sdk`) or Python, with live events, the
+  outcome and cost, and cancellation. See `docs/run-output.md`.
 
 ## 0.3.0
 
