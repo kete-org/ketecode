@@ -5,7 +5,8 @@
 // Each session's reads, writes, edits and patches record a fingerprint (SHA-256) of the file as it
 // then was. `write` to an existing file is refused unless the file still matches the session's
 // last fingerprint of it: "read it again first". `edit` and `patch` aren't checked: they match on
-// the surrounding text, so they already fail rather than clobber when that text changed.
+// the surrounding text, so they already fail rather than clobber when that text changed. `notebook`
+// changes are checked: they name a cell by number, which may be another cell by now.
 //
 // Files larger than 5 MiB aren't fingerprinted, and so aren't protected. Fingerprints live in
 // memory, per location, bounded to the most recent 5000; after a restart a session reads again.
@@ -89,20 +90,25 @@ export const Plugin = {
 
     yield* ctx.tool.hook("execute.before", (event) =>
       Effect.gen(function* () {
-        if (event.tool !== "write") return
+        const notebook = event.tool === "notebook" && stringField(event.input, "action") !== "view"
+        if (event.tool !== "write" && !notebook) return
         const path = stringField(event.input, "path")
         if (path === undefined) return
         const file = yield* resolve(path)
         if (file._tag === "None") return
         const message = refusal(path, yield* fingerprint(file.value), seen.get(event.sessionID, FileAccess.key(file.value)))
-        if (message !== undefined) return yield* new Tool.Error({ message })
+        if (message === undefined) return
+        return yield* new Tool.Error({
+          message: notebook ? `${path} isn't as this session last saw it. View it with the notebook tool, then make the change.` : message,
+        })
       }),
     )
 
     yield* ctx.tool.hook("execute.after", (event) =>
       Effect.gen(function* () {
         if (event.status !== "completed") return
-        const read = event.tool === "read" ? stringField(event.input, "path") : undefined
+        const viewed = event.tool === "read" || (event.tool === "notebook" && stringField(event.input, "action") === "view")
+        const read = viewed ? stringField(event.input, "path") : undefined
         const paths = read !== undefined ? [read] : KeteTouchedFiles.from(event.tool, event.input).map((file) => file.path)
         for (const path of paths) {
           const target = yield* resolve(path)
