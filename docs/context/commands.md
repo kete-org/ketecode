@@ -113,6 +113,7 @@ Same Docker/Colima setup as the root helper (cgroup v2 required for the integrat
 | Run mode against the fake model (real `kete job run`, ~15 s; source unless `KETE_TEST_BIN=<built kete>`) | `bun test test/run.test.ts` |
 | Everything / typecheck | `bun run test` / `bun run typecheck` |
 | Image (needs a Linux kete; big, prefer CI) | `bash scripts/build.sh --arch arm64 --kete <path>` then `bash scripts/smoke.sh kete-harness-plugin:local` (`--full` needs Linux host networking) |
+| GitHub Action script (`packages/kete-github-action/`) | `bun test ./test/run.test.ts` |
 | CI | `gh workflow run kete-harness-plugin.yml --repo kete-org/ketecode --ref <branch>` |
 
 ## Job image (`packages/kete-job-image/`; no Go needed locally)

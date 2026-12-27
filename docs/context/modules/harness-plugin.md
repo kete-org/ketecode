@@ -1,10 +1,11 @@
 ---
 module: harness-plugin
-paths: [packages/kete-harness-plugin/**, .github/workflows/kete-harness-plugin.yml]
+paths: [packages/kete-harness-plugin/**, packages/kete-github-action/**, .github/workflows/kete-harness-plugin.yml]
 verified-at: eea2edce48
 ---
 
 ## Quick answers
+- How does the GitHub Action work? `packages/kete-github-action`: a composite action whose `scripts/run.sh` runs this image (`run` mode) with the inputs as `PLUGIN_*` env passed by name, then writes outputs, the job summary, one updated PR comment (`comment`) and a PR for the pushed branch (`open_pr`). The image tag is the action's own release tag (`github.action_ref`); any other ref needs `image`. It refuses `pull_request_target` and a checkout that left its token in `.git/config`. The job's token travels as `DRONE_NETRC_*`, only when a push was asked for. User guide: `docs/integrations/github-actions.md`.
 - Does cloud mode accept any branch suffix? No: it refuses the reserved suffixes the orchestration contract keeps for plan and node branches (`isReservedBranchSuffix`, `src/settings.ts:147`, applied `:337`).
 - Does the step still need its key files now that `kete` strips credentials? It keeps them (README "Rules that must not break"): since 2026-10-05 `kete` removes credentials from an unattended run's shell commands (`core/src/kete/tool-env.ts`) and `kete job run` refuses a repository config that sets providers/MCP/plugins (`cli/src/kete/job-project-config.ts`); the step never passes `--trust-project-config` (a pipeline env `KETE_TRUST_PROJECT_CONFIG=1` passes through `sanitize` and opts in). README "Residual risks" and `docs/integrations/harness.md` "Keys and least privilege" updated.
 - What is it? The Kete Code step for Harness CI/CD pipelines: a Drone-compatible **Plugin** step image (`ghcr.io/kete-org/kete-harness-plugin`), settings as `PLUGIN_*` env. `run` mode = `kete job run` in the workspace; `cloud` mode = `POST /api/v1/jobs` + poll. User guide: `docs/integrations/harness.md` "Pipeline step"; settings table: the package README.

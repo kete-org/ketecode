@@ -82,7 +82,7 @@ Goal: lead on context efficiency and safe autonomy, the any-model advantage.
 ### Milestone D — Team and automation (Wave 2)
 | # | Item | Source | Status | Size |
 |---|---|---|---|---|
-| D1 | GitHub Action | Claude Code | planned (2) | M |
+| D1 | GitHub Action | Claude Code | built (2026-12-27; `packages/kete-github-action`) | M |
 | D2 | Interactive cloud sessions and remote control of a local session (with Phase 8 P5) | Claude Code | planned (2) | L |
 | D3 | SDK as `@ketecode/sdk`, plus Python | Claude Code | planned (2) | M |
 | D4 | **Streaming JSON output** from `kete run` (for CI, Harness, SDK) | Claude Code | done (`--format stream-json`, `cli/src/kete/run-stream.ts`; docs/run-output.md) | S |
