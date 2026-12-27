@@ -121,7 +121,7 @@ describe("Homebrew formula", () => {
 describe("npm packages", () => {
   test("a launcher with one optional dependency per platform, selected by os, cpu and libc", async () => {
     const packages = npmManifests(version)
-    const launcher = packages.at(-1)!.manifest
+    const launcher = packages.find((pkg) => pkg.directory === "cli")!.manifest
     expect(launcher.name).toBe("@ketecode/cli")
     expect(launcher.bin).toEqual({ kete: "bin/kete.js" })
     expect(Object.keys(launcher.optionalDependencies as object).sort()).toEqual(
@@ -152,6 +152,27 @@ describe("npm packages", () => {
     expect(fs.existsSync(path.join(out, "cli/bin/kete.js"))).toBe(true)
     expect(fs.existsSync(path.join(out, "cli/LICENSE")) && fs.existsSync(path.join(out, "cli/NOTICE"))).toBe(true)
     expect(JSON.parse(fs.readFileSync(path.join(out, "cli/package.json"), "utf8")).version).toBe(version)
+
+    // The SDK as published: built, documented, and resolving to files that exist.
+    const sdk = JSON.parse(fs.readFileSync(path.join(out, "sdk/package.json"), "utf8"))
+    expect(sdk).toMatchObject({ name: "@ketecode/sdk", version, dependencies: { "@ketecode/cli": version } })
+    expect(sdk.private).toBeUndefined()
+    for (const file of [...Object.values<string>(sdk.exports["."]), "README.md", "LICENSE", "NOTICE"])
+      expect(fs.existsSync(path.join(out, "sdk", file)), file).toBe(true)
+    // It finds the CLI installed next to it.
+    const modules = path.join(root, "app/node_modules/@ketecode")
+    fs.mkdirSync(modules, { recursive: true })
+    fs.cpSync(path.join(out, "sdk"), path.join(modules, "sdk"), { recursive: true })
+    fs.mkdirSync(path.join(modules, "cli/bin"), { recursive: true })
+    fs.copyFileSync(path.join(out, "cli/package.json"), path.join(modules, "cli/package.json"))
+    fs.copyFileSync(path.join(import.meta.dir, "../../kete-sdk/test/fake-kete.mjs"), path.join(modules, "cli/bin/kete.js"))
+    fs.writeFileSync(path.join(root, "app/package.json"), "{}")
+    fs.writeFileSync(
+      path.join(root, "app/main.mjs"),
+      'import { run } from "@ketecode/sdk"\nconsole.log((await run("hi").result()).status)\n',
+    )
+    const app = Bun.spawnSync(["node", "main.mjs"], { cwd: path.join(root, "app"), stderr: "pipe" })
+    expect(app.stdout.toString(), app.stderr.toString()).toBe("success\n")
   })
 
   test("release notes name the version and the signing identity", async () => {
