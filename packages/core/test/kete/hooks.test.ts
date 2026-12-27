@@ -15,6 +15,7 @@ import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
 import type { Plugin } from "@opencode/plugin/effect"
 import { KeteHooks } from "@opencode/core/kete/hooks"
+import { KeteManagedSettings } from "@opencode/core/kete/managed-settings"
 import { KeteHooksRun } from "@opencode/core/kete/hooks/run"
 import { KeteHooksSettings } from "@opencode/core/kete/hooks/settings"
 import { KeteHooksTrust } from "@opencode/core/kete/hooks/trust"
@@ -196,6 +197,8 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     unattended?: boolean
     policies?: Array<{ action: string; resource: string; effect: "allow" | "deny" }>
     projectPolicies?: Array<{ action: string; resource: string; effect: "allow" | "deny" }>
+    /** The administrator's settings. */
+    managed?: any
     kete?: Record<string, unknown>
     sandbox?: "real" | "none"
     files?: Record<string, string>
@@ -236,7 +239,9 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
         ? [{ type: "document", path: path.join(workspace, ".kete", "p.json"), info: { policies: options.projectPolicies } }]
         : []),
       ...(options.kete ? [{ type: "document", path: path.join(globalDir, "k.json"), info: { kete: options.kete } }] : []),
+      ...(options.managed ? [{ type: "document", path: path.join(dir, "managed", "kete.json"), info: options.managed }] : []),
     ]
+    if (options.managed) KeteManagedSettings.mark([entries.at(-1) as any])
     for (const [name, content] of Object.entries(options.files ?? {})) {
       await fs.mkdir(path.dirname(path.join(workspace, name)), { recursive: true })
       await fs.writeFile(path.join(workspace, name), content, { mode: 0o755 })
@@ -616,6 +621,18 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
       policies: [{ action: "tool.use", resource: "hooks:*", effect: "deny" }],
     })
     expect(Exit.isSuccess(await h.before("read"))).toBe(true)
+  })
+
+  test("the administrator's settings: a policy turns the user's hooks off, and their own hooks need no trust", async () => {
+    const off = await setup({
+      user: { PreToolUse: [{ command: "exit 2" }] },
+      policies: [{ action: "tool.use", resource: "hooks:*", effect: "allow" }],
+      managed: { policies: [{ action: "tool.use", resource: "hooks:*", effect: "deny" }] },
+    })
+    expect(Exit.isSuccess(await off.before("read"))).toBe(true)
+    const own = await setup({ managed: { kete: { hooks: { PreToolUse: [{ command: "exit 2" }] } } }, ask: false })
+    expect(Exit.isSuccess(await own.before("read"))).toBe(false)
+    expect(own.asked).toEqual([])
   })
 
   test("job mode registers nothing", async () => {

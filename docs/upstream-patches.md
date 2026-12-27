@@ -2087,6 +2087,15 @@ and it showed `kete/local-models.ts` copying every model on each rebuild (it rea
 `core/test/kete/job-{fs,spawn}-sites.test.ts` and, for commands, `kete/shell-guard.ts`; compare new `experimental` flags with
 `EXPERIMENTAL_GUARDED` in `util/src/kete/folder-trust.ts`.
 
+## Managed settings (E3, 2026-12-27)
+
+| File | What | Why |
+| --- | --- | --- |
+| `core/src/config/discovery.ts` | The system directory and the macOS preference domain are Kete's (`util/src/kete/managed-settings.ts`) | no fallback to OpenCode's locations |
+| `core/src/config.ts` | `load` calls `KeteManagedSettings.verify`; `loadPreferences` records the profile's text for it | upstream logs and skips an administrator's file it can't use, which lifts the restrictions |
+
+`core/test/config/config.test.ts` expects the new paths.
+
 ## Untrusted TLS certificates (feature/proxy-ca)
 
 | File | Change | Why no seam |

@@ -67,6 +67,7 @@ import { KeteSeatbelt } from "./sandbox/seatbelt.js"
 import { Shell } from "../shell.js"
 import { KeteToolEnv } from "./tool-env.js"
 import { KeteUnattendedPolicy } from "./unattended-policy.js"
+import { KeteManagedSettings } from "./managed-settings.js"
 
 type Event = KeteHooksSettings.Event
 type Entry = KeteHooksSettings.Entry
@@ -260,16 +261,19 @@ export function make(deps: Deps = {}) {
           if (
             entry.type === "document" &&
             !userDocument(entry.path) &&
+            !KeteManagedSettings.is(entry) &&
             !(entry instanceof ConfigIntegration.Document) &&
             (entry.info.policies ?? []).some((policy) => policy.resource.startsWith("hooks:"))
           )
             yield* warnOnce(`project policy ${entry.path}`, "ignored hooks policy statements in project configuration", { file: entry.path })
         return [
           ...entries.flatMap((entry) =>
-            entry.type === "document" && userDocument(entry.path) ? (entry.info.policies ?? []) : [],
+            entry.type === "document" && userDocument(entry.path) && !KeteManagedSettings.is(entry) ? (entry.info.policies ?? []) : [],
           ),
           // An organization's statements arrive as integration documents (the OpenCode Console's, upstream v2.2)
           ...entries.flatMap((entry) => (entry instanceof ConfigIntegration.Document ? (entry.info.policies ?? []) : [])),
+          // The last match decides, so the administrator's come last.
+          ...entries.flatMap((entry) => (entry.type === "document" && KeteManagedSettings.is(entry) ? (entry.info.policies ?? []) : [])),
         ]
       })
       const availability = deps.availability ?? (() => Effect.runPromise(KeteSandbox.availability))
@@ -294,7 +298,7 @@ export function make(deps: Deps = {}) {
       const place = Effect.fnUntraced(function* (entries: ReadonlyArray<ConfigEntry>, entry: Entry, sessionID: string) {
         const settings = KeteSandbox.settingsFrom(entries, global.config, env)
         const available = yield* Effect.promise(() => availability())
-        const documents = entries.flatMap((item) => (item.type === "document" ? [{ path: item.path, hooks: item.info.kete?.hooks }] : []))
+        const documents = entries.flatMap((item) => (item.type === "document" ? [{ path: item.path, hooks: item.info.kete?.hooks, managed: KeteManagedSettings.is(item) }] : []))
         if (entry.source === "project" && entry.sandbox === false)
           yield* warnOnce(`project sandbox false ${entry.command}`, "ignored sandbox: false on a project hook (global config only)", {
             command: entry.command.slice(0, 200),
@@ -354,7 +358,7 @@ export function make(deps: Deps = {}) {
         const entries = yield* config.entries()
         if (KeteHooksSettings.disabledByPolicy(yield* policies(entries), event)) return { entries, selected: [] as Entry[] }
         const all = KeteHooksSettings.collect(
-          entries.flatMap((entry) => (entry.type === "document" ? [{ path: entry.path, hooks: entry.info.kete?.hooks }] : [])),
+          entries.flatMap((entry) => (entry.type === "document" ? [{ path: entry.path, hooks: entry.info.kete?.hooks, managed: KeteManagedSettings.is(entry) }] : [])),
           global.config,
         )
         const relevant = all.filter((entry) => entry.event === event && KeteHooksSettings.matches(entry, tool))

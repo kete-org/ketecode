@@ -98,6 +98,7 @@ export function isKeteOwned(file: string): boolean {
     normalized === "docs/todo.md" ||
     normalized === "docs/lsp.md" ||
     normalized === "docs/hooks.md" ||
+    normalized === "docs/managed-settings.md" ||
     normalized === "docs/mcp-resources.md" ||
     normalized === "docs/network.md" ||
     // The parity plan against Claude Code and Codex CLI.
