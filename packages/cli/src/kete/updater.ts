@@ -15,6 +15,7 @@
 //   swapped in with one rename (Windows: rename the running exe aside, then rename the new one in,
 //   rolling back if that fails). An interrupted upgrade leaves the old binary in place.
 import { Brand } from "@opencode/util/kete/brand"
+import { KeteManagedSettings } from "@opencode/util/kete/managed-settings"
 import { Global } from "@opencode/util/global"
 import { KeteOffline } from "@opencode/util/kete/offline"
 import { execFile } from "node:child_process"
@@ -317,12 +318,13 @@ export async function install(deps: Deps, version: string, signal: AbortSignal =
 const isDisabled = () =>
   ["1", "true"].includes(process.env.OPENCODE_DISABLE_AUTOUPDATE?.toLowerCase() ?? "") || KeteOffline.enabled()
 
-async function readPolicy(configDirectory: string): Promise<Policy> {
-  const values = await Promise.all(
-    ["config.json", ...Brand.configFiles].map((name) =>
-      fs.readFile(path.join(configDirectory, name), "utf8").then(decodePolicy, () => undefined),
-    ),
-  )
+/** The administrator's settings win over the user's (docs/managed-settings.md). */
+async function readPolicy(configDirectory: string, managedDirectory: string): Promise<Policy> {
+  const files = [
+    ...["config.json", ...Brand.configFiles].map((name) => path.join(configDirectory, name)),
+    ...Brand.configFiles.map((name) => path.join(managedDirectory, name)),
+  ]
+  const values = await Promise.all(files.map((file) => fs.readFile(file, "utf8").then(decodePolicy, () => undefined)))
   return values.findLast((value) => value !== undefined) ?? "notify"
 }
 
@@ -364,7 +366,7 @@ export function defaultDeps(): Deps {
 
 const describe = (error: unknown) => (error instanceof Error ? error : new Error(String(error)))
 
-export function make(deps: Deps, configDirectory: string) {
+export function make(deps: Deps, configDirectory: string, managedDirectory = KeteManagedSettings.directory()) {
   const latest = () =>
     Effect.tryPromise({ try: (signal) => signedRelease(deps, "latest", signal), catch: describe }).pipe(
       Effect.map((release) => release.version),
@@ -380,7 +382,7 @@ export function make(deps: Deps, configDirectory: string) {
         const installed = yield* Effect.promise(() => detect(deps))
         // The extension's copy updates with the extension; a source build never does.
         if (installed.kind === "extension" || installed.kind === "source") return undefined
-        const policy = yield* Effect.promise(() => readPolicy(configDirectory))
+        const policy = yield* Effect.promise(() => readPolicy(configDirectory, managedDirectory))
         if (policy === "disable") return undefined
         const version = yield* latest()
         if (!newer(version)) return undefined

@@ -16,6 +16,9 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 - **Jupyter notebooks:** the agent views a notebook as numbered cells and replaces, inserts or deletes one cell at
   a time, without touching the rest of the file. It asks for the same approvals as any other read or edit, and it
   doesn't run cells: a changed code cell's old outputs are cleared.
+- **Settings an administrator controls:** a file such as `/etc/kete/kete.json`, or a macOS device management profile,
+  sets rules that users and projects can't override. Kete Code doesn't start if that file can't be used. The old
+  inherited location (`/etc/opencode`, `ai.opencode.managed`) is no longer read. See `docs/managed-settings.md`.
 
 ## 0.3.0
 

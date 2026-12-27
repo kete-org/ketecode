@@ -10,13 +10,14 @@ import { AbsolutePath } from "../schema.js"
 import type { Options } from "../config.js"
 import { ConfigHost } from "#config-host"
 import { Brand } from "@opencode/util/kete/brand" // kete_change
+import { KeteManagedSettings } from "@opencode/util/kete/managed-settings" // kete_change
 
 export const names = [...Brand.configFiles] // kete_change
 
 /** Eligible sources in priority order, including paths that may appear later. */
 export interface Sources {
   readonly system?: { readonly path: AbsolutePath; readonly present: boolean }
-  /** macOS MDM managed preferences plist (`ai.opencode.managed`), when one is deployed. */
+  /** macOS MDM managed preferences plist (`ai.ketecode.managed`), when one is deployed. */ // kete_change
   readonly preferences?: AbsolutePath
   readonly global?: AbsolutePath
   readonly explicit?: AbsolutePath
@@ -26,25 +27,29 @@ export interface Sources {
   readonly agents: readonly AbsolutePath[]
 }
 
-/** Platform system configuration directory (`/Library/Application Support/opencode`, `/etc/opencode`, `C:\ProgramData\opencode`). */
+/** Platform system configuration directory (`/Library/Application Support/kete`, `/etc/kete`, `C:\ProgramData\kete`). */ // kete_change
 export function systemDirectory(
   platform: NodeJS.Platform = process.platform,
   windowsDirectory = ConfigHost.windowsDirectory,
 ) {
-  if (platform === "darwin") return AbsolutePath.make("/Library/Application Support/opencode")
   // ProgramData on the drive Windows runs from, never `%ProgramData%`: whoever launches OpenCode sets its environment,
   // and managed policy must not follow it.
+  // kete_change start: Kete's own directories
   if (platform === "win32")
-    return AbsolutePath.make(path.win32.join(path.win32.parse(windowsDirectory()).root, "ProgramData", "opencode"))
-  return AbsolutePath.make("/etc/opencode")
+    return AbsolutePath.make(KeteManagedSettings.directory(platform, path.win32.parse(windowsDirectory()).root))
+  return AbsolutePath.make(KeteManagedSettings.directory(platform))
+  // kete_change end
 }
 
 /** macOS MDM managed preferences plists, most specific first; the first one present wins. */
 export function preferencePaths(user: string) {
-  const machine = AbsolutePath.make("/Library/Managed Preferences/ai.opencode.managed.plist")
+  // kete_change start: Kete's own preference domain
+  const plist = `${KeteManagedSettings.preferenceDomain}.plist`
+  const machine = AbsolutePath.make(path.posix.join("/Library/Managed Preferences", plist))
+  // kete_change end
   // Anything but one path segment could point the per-user plist outside Managed Preferences.
   if (!user || user === "." || user === ".." || /[/\0]/.test(user)) return [machine]
-  return [AbsolutePath.make(path.posix.join("/Library/Managed Preferences", user, "ai.opencode.managed.plist")), machine]
+  return [AbsolutePath.make(path.posix.join("/Library/Managed Preferences", user, plist)), machine] // kete_change
 }
 
 // Keys macOS and MDM profiles inject into managed preferences that are not OpenCode config.

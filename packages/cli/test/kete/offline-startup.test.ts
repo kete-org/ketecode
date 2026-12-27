@@ -111,6 +111,19 @@ describe("offline startup", () => {
     expect(switches(env)).toEqual({ offline: "1", models: "1", update: "1" })
   })
 
+  test("the administrator's settings can turn offline on, never off", () => {
+    const on: KeteCliOffline.Environment = {}
+    expect(KeteCliOffline.apply(on, [], () => ['{"kete":{"offline":false}}'], () => ['{"kete":{"offline":true}}'])).toBe(true)
+    expect(switches(on)).toEqual({ offline: "1", models: "1", update: "1" })
+    const user: KeteCliOffline.Environment = {}
+    expect(KeteCliOffline.apply(user, [], () => ['{"kete":{"offline":true}}'], () => ['{"kete":{"offline":false}}'])).toBe(true)
+  })
+
+  test("upgrade, --version and --help work without the administrator's settings", () => {
+    for (const argv of [["upgrade"], ["--version"], ["run", "--help"]]) expect(KeteCliOffline.withoutSettings(argv)).toBe(true)
+    for (const argv of [[], ["run", "upgrade"], ["serve"]]) expect(KeteCliOffline.withoutSettings(argv)).toBe(false)
+  })
+
   test("the entry-point module reads --offline and the global config before anything else", async () => {
     const root = await fs.mkdtemp(path.join(os.tmpdir(), "kete-offline-"))
     try {

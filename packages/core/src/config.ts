@@ -26,6 +26,7 @@ import { ManagedPolicy } from "./managed-policy.js"
 import { Connection } from "@opencode/schema/connection"
 import { WellKnown } from "./wellknown.js"
 import { KeteFolderTrust } from "./kete/folder-trust.js" // kete_change
+import { KeteManagedSettings } from "./kete/managed-settings.js" // kete_change
 import { AppProcess } from "@opencode/util/process"
 import { ChildProcess } from "effect/process"
 
@@ -304,11 +305,15 @@ export const layer = (options?: Options) =>
           return []
         }
         references.add(plist)
+        // kete_change start: recorded for KeteManagedSettings.verify
+        const preferences = ConfigDiscovery.stripPreferenceMetadata(result.value.stdout.toString())
+        configTexts.set(plist, preferences)
+        // kete_change end
         const text = yield* ConfigVariable.substitute({
           type: "virtual",
           source: plist,
           dir: path.dirname(plist),
-          text: ConfigDiscovery.stripPreferenceMetadata(result.value.stdout.toString()),
+          text: preferences, // kete_change
           references,
         })
         const info = yield* parseInfo(text, plist)
@@ -376,6 +381,7 @@ export const layer = (options?: Options) =>
           ...(sources.system?.present ? yield* loadDirectory(sources.system.path, references).pipe(Effect.orDie) : []),
           ...(sources.preferences ? yield* loadPreferences(sources.preferences, references).pipe(Effect.orDie) : []),
         ]
+        yield* KeteManagedSettings.verify(fs, sources, configTexts, managed) // kete_change: an unusable managed file stops the load instead of being skipped
         const managedPolicies = managed
           .flatMap((entry) =>
             entry.type === "document" && entry.info.policies

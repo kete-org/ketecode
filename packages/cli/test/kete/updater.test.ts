@@ -439,6 +439,18 @@ describe("kete updater: service", () => {
     expect(requests.length).toBeGreaterThan(0)
   })
 
+  test("background check: the administrator's settings win over the user's", async () => {
+    const key = keyPair()
+    const managed = path.join(root, "managed")
+    for (const [directory, update] of [["config", "auto"], ["managed", "disable"]] as const) {
+      await fs.mkdir(path.join(root, directory), { recursive: true })
+      await fs.writeFile(path.join(root, directory, "kete.json"), JSON.stringify({ update }))
+    }
+    const { deps: d, requests } = deps(new Map(), [key.pinned])
+    expect(await Effect.runPromise(KeteUpdater.make(d, path.join(root, "config"), managed).run())).toBeUndefined()
+    expect(requests).toEqual([])
+  })
+
   test("offline: the background check and check() make no request", async () => {
     const key = keyPair()
     const server: Server = new Map()
