@@ -6,6 +6,8 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- VS Code and JetBrains: when Kete Code asks before changing files, the change opens as a diff in the editor, with
+  **Approve Edit** and **Reject Edit**. A setting in each editor turns this off.
 - **Kete Code in GitHub Actions:** a new action reviews pull requests, fixes failing builds and writes release
   notes, with a spending limit and any model. It can comment on the pull request or open one with its fix. See
   `docs/integrations/github-actions.md`.

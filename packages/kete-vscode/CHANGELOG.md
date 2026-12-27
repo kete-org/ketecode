@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- When Kete Code asks before changing files, the change opens as a diff: the file now on the left, the file as the
+  edit would leave it on the right. **Approve Edit** and **Reject Edit** are in the diff's title bar, and answering in
+  the chat closes it. `kete.chat.openProposedEdits` turns this off; **Kete Code: Show the Edit Waiting for Approval**
+  opens it by hand.
+
 ## 0.3.0
 
 - Bundles the 0.3.0 `kete` runtime: responses that hit the output limit carry on, compaction keeps

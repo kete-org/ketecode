@@ -100,7 +100,7 @@ Goal: lead on context efficiency and safe autonomy, the any-model advantage.
 | # | Item | Source | Status | Size |
 |---|---|---|---|---|
 | F1 | Browser automation preset (Playwright MCP) | Claude Code | done (`kete mcp add playwright`) | S |
-| F2 | IDE pre-apply diff review everywhere; JetBrains Marketplace listing | Claude Code | planned (4) | M |
+| F2 | IDE pre-apply diff review everywhere; JetBrains Marketplace listing | Claude Code | built 2026-12-27 (docs/tasks/2026-12-27-edit-preview), unreleased | M |
 | F3 | Desktop app | Claude Code | in progress (#78, Code and Work modes #93–#102; not released) | L |
 | F4 | **Jupyter notebook editing tool** (`notebook`, `core/src/kete/notebook.ts`) | Claude Code | **built 2026-12-27** | S |
 

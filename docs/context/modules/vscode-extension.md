@@ -9,6 +9,11 @@ verified-at: 063cfce610
 - Which settings can a workspace not override (GHSA-43vv-qhh9-p4cv)? `cliPath`, `gateway.url`, `platform.url` are `"scope": "machine"` in `package.json` and read through `machineSetting` (`src/settings.ts:68`, user value or default only), used at `extension.ts:342,921-922`; read any new program/URL setting the same way.
 
 - What do the extension's docs say about the sandbox and the task list? `packages/kete-vscode/CHANGELOG.md` 0.2.6 (the previous "Unreleased"; `package.json` stays `0.0.0`, the release workflow stamps the version) describes the OS sandbox for agent shell commands (macOS `sandbox-exec`, Linux bubblewrap, `kete sandbox` for status, `sandbox: off` always asks); `README.md` describes the task list shown above the message box (the web UI's todo dock, `todo` card). Both are documentation only: the extension has no sandbox or todo code; it frames the web UI, so the runtime and web UI do the work. Forms (questions the runtime asks) are rendered by the web UI too (`server-sdk` card).
+- **How is an edit reviewed before it is applied?** `src/proposal.ts` reads `metadata.files` of an `edit`
+  `permission.asked` and applies the patch to the file on disk (`review.ts` `after`; a patch that doesn't fit gives only
+  the changed part). `extension.ts` `syncProposed` opens one waiting edit at a time under the `kete-proposed` scheme and
+  closes it when the request is answered anywhere; `answerProposed` acts only on the diff in front. Rejecting also ends
+  the other requests of the same model message (the runtime's rule). JetBrains: `core/Proposal.kt`, `KeteProject.kt`.
 - **How does the extension talk to the agent?** It spawns its own `kete serve --stdio` (never the
   workspace's or PATH's `kete`) and frames the runtime's own web UI (`packages/app`) in a webview
   iframe; there is no separate agent logic in the extension (CLAUDE.md §3, §6).

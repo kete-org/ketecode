@@ -34,6 +34,7 @@ class KeteSettingsService : SimplePersistentStateComponent<KeteSettingsService.S
         var defaultMode by string("default")
         var shareEditorContext by property(true)
         var notifications by property(true)
+        var openProposedEdits by property(true)
         var editorTools by property(true)
         var gatewayUrl by string()
         var platformUrl by string()
@@ -131,6 +132,11 @@ class KeteConfigurable : BoundConfigurable("Kete Code") {
             row {
                 checkBox("Notify me when the chat needs approval or finishes while hidden")
                     .bindSelected({ settings.notifications }, { settings.notifications = it })
+            }
+            row {
+                checkBox("Open proposed edits as a diff to approve or reject")
+                    .bindSelected({ settings.openProposedEdits }, { settings.openProposedEdits = it })
+                    .comment("When Kete Code asks before changing files. Tools → Kete Code opens the waiting edit either way.")
             }
             row {
                 checkBox("Give the agent the IDE's problems (errors and warnings)")
