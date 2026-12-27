@@ -60,6 +60,12 @@ class ReviewChangesAction : KeteAction() {
     }
 }
 
+class ShowProposedEditAction : KeteAction() {
+    override fun actionPerformed(event: AnActionEvent) {
+        KeteProject.get(event.project ?: return).showProposed()
+    }
+}
+
 class RevertFileAction : KeteAction() {
     override fun actionPerformed(event: AnActionEvent) {
         KeteProject.get(event.project ?: return).revertFile()

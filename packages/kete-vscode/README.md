@@ -26,6 +26,8 @@ starts it for you, so there is nothing else to install.
   automatically.
 - **Never miss a prompt:** a badge on the chat and in the status bar shows approvals waiting for
   you, and a notification tells you when Kete Code needs you or finishes while the chat is hidden.
+- **Review an edit before it is made:** when Kete Code asks before changing files (the shield in the chat's title
+  bar), the change opens as a diff with **Approve Edit** and **Reject Edit**. Answering in the chat works too.
 - **Review changes:** **Kete Code: Review Changes** (or the chat's title bar) opens every file the
   last turn changed in VS Code's multi-file diff editor, before on the left and your file on the
   right, so the editor's own arrows undo single changes. **Revert File** in the diff's title bar

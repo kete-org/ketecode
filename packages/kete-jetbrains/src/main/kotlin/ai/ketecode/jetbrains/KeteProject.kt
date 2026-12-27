@@ -6,6 +6,7 @@ import ai.ketecode.jetbrains.core.ContextFilter
 import ai.ketecode.jetbrains.core.EditorContext
 import ai.ketecode.jetbrains.core.Panel
 import ai.ketecode.jetbrains.core.Paths
+import ai.ketecode.jetbrains.core.Proposal
 import ai.ketecode.jetbrains.core.ReviewDiff
 import ai.ketecode.jetbrains.core.RuntimeStatus
 import ai.ketecode.jetbrains.core.Selection
@@ -15,9 +16,15 @@ import com.intellij.diff.DiffContentFactory
 import com.intellij.diff.DiffDialogHints
 import com.intellij.diff.DiffManager
 import com.intellij.diff.chains.SimpleDiffRequestChain
+import com.intellij.diff.editor.ChainDiffVirtualFile
 import com.intellij.diff.requests.SimpleDiffRequest
+import com.intellij.diff.util.DiffUserDataKeys
+import com.intellij.icons.AllIcons
 import com.intellij.notification.NotificationType
 import com.intellij.openapi.Disposable
+import com.intellij.openapi.actionSystem.ActionUpdateThread
+import com.intellij.openapi.actionSystem.AnAction
+import com.intellij.openapi.actionSystem.AnActionEvent
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.Computable
 import com.intellij.openapi.command.WriteCommandAction
@@ -39,6 +46,8 @@ import com.intellij.openapi.vfs.VirtualFile
 import com.intellij.openapi.wm.ToolWindowManager
 import com.intellij.util.Alarm
 import com.intellij.execution.runners.ExecutionUtil
+import java.nio.file.Files
+import javax.swing.Icon
 
 // Per project: the chat tool window's browsers, what the editor shares with them, the last turn's
 // review, and attention (badge and notifications). The runtime itself is shared (KeteRuntime).
@@ -57,11 +66,16 @@ class KeteProject(private val project: Project) : Disposable {
     data class ReviewEntry(val file: String, val status: String, val before: String)
     private var review: List<ReviewEntry> = emptyList()
 
+    /** Edits waiting for approval, by request id, and the one shown as a diff (its tab, once open). */
+    private val proposals = LinkedHashMap<String, Proposal>()
+    private class Shown(val id: String, var tab: VirtualFile? = null)
+    private var proposed: Shown? = null
+
     /** The project directory the chat opens (absolute), or null for a project without one. */
     val directory: String? get() = project.basePath
 
     init {
-        KeteRuntime.get().addListener(this) { ApplicationManager.getApplication().invokeLater({ renderAttention() }, project.disposed) }
+        KeteRuntime.get().addListener(this) { ApplicationManager.getApplication().invokeLater({ renderAttention(); syncProposed() }, project.disposed) }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -396,6 +410,104 @@ class KeteProject(private val project: Project) : Disposable {
     }
 
     // ---------------------------------------------------------------------------------------------
+    // Edits waiting for approval, as diffs. The chat's own prompt stays: answering in either place
+    // closes both. All on the UI thread, except reading files and the reply.
+
+    /** Drops answered edits and closes their diff, then opens the next waiting one. */
+    private fun syncProposed() {
+        if (project.isDisposed) return
+        val pending = KeteRuntime.get().attention.pending
+        proposals.keys.retainAll(pending.keys)
+        proposed?.takeIf { it.id !in proposals }?.let { answered ->
+            proposed = null
+            answered.tab?.let { FileEditorManager.getInstance(project).closeFile(it) }
+        }
+        if (proposed == null && proposals.isNotEmpty() && KeteSettingsService.get().state.openProposedEdits) showProposed()
+    }
+
+    /** Opens the waiting edit: the file now on the left, the file as the edit would leave it on the right. */
+    fun showProposed() {
+        val edit = proposed?.let { proposals[it.id] } ?: proposals.values.firstOrNull()
+        if (edit == null) {
+            notify(project, "No edit is waiting for your approval in $DISPLAY_NAME.", NotificationType.INFORMATION)
+            return
+        }
+        proposed?.tab?.let { FileEditorManager.getInstance(project).closeFile(it) }
+        val shown = Shown(edit.id)
+        proposed = shown
+        val base = directory
+        ApplicationManager.getApplication().executeOnPooledThread {
+            val sides = edit.files.map { file ->
+                val target = base?.let { Paths.insideWorkspace(it, file.file) }
+                file to Proposal.sides(file.patch, target?.let { path -> runCatching { Files.readString(path) }.getOrNull() })
+            }
+            ApplicationManager.getApplication().invokeLater({
+                // Answered, or opened again, while the files were read.
+                if (proposed === shown) openProposed(edit, shown, sides)
+            }, project.disposed)
+        }
+    }
+
+    private fun openProposed(edit: Proposal, shown: Shown, sides: List<Pair<Proposal.File, Proposal.Sides>>) {
+        val factory = DiffContentFactory.getInstance()
+        val all = if (edit.files.size > 1) " (${edit.files.size} files)" else ""
+        val opened = System.currentTimeMillis()
+        val actions = listOf(
+            AnswerAction("Approve Edit$all", AllIcons.Actions.Checked, edit, "once", opened),
+            AnswerAction("Reject Edit$all", AllIcons.Actions.Cancel, edit, "reject", opened),
+        )
+        val requests = sides.mapIndexed { index, (file, content) ->
+            val type = FileTypeManager.getInstance().getFileTypeByFileName(file.file.substringAfterLast('/').substringAfterLast('\\'))
+            val position = if (sides.size > 1) " · file ${index + 1} of ${sides.size}" else ""
+            val note = if (content.partial) " · changed part only" else ""
+            SimpleDiffRequest(
+                "${file.file}$position$note",
+                factory.create(project, content.before, type),
+                factory.create(project, content.after, type),
+                "Now",
+                "Proposed by $DISPLAY_NAME",
+            ).also { it.putUserData(DiffUserDataKeys.CONTEXT_ACTIONS, actions) }
+        }
+        val tab = ChainDiffVirtualFile(SimpleDiffRequestChain(requests), "$DISPLAY_NAME: proposed edit")
+        shown.tab = tab
+        FileEditorManager.getInstance(project).openFile(tab, false)
+    }
+
+    /** Answers the one request its diff was opened for. */
+    private inner class AnswerAction(text: String, icon: Icon, private val edit: Proposal, private val decision: String, private val opened: Long) :
+        AnAction(text, null, icon) {
+        override fun getActionUpdateThread() = ActionUpdateThread.EDT
+
+        override fun update(event: AnActionEvent) {
+            event.presentation.isEnabled = edit.id in proposals
+        }
+
+        override fun actionPerformed(event: AnActionEvent) {
+            // A second click must not answer the next edit, which opens in the same place.
+            if (System.currentTimeMillis() - opened < 500) return
+            ApplicationManager.getApplication().executeOnPooledThread { answer(edit, decision) }
+        }
+    }
+
+    private fun answer(edit: Proposal, decision: String) {
+        val runtime = KeteRuntime.get()
+        val path = "/api/session/${KeteRuntime.encode(edit.sessionID)}/permission/${KeteRuntime.encode(edit.id)}/reply"
+        val failed = try {
+            val connection = runtime.running()
+            val status = connection?.let { runtime.request(it, "POST", path, mapOf("decision" to decision)).statusCode() }
+            when (status) {
+                null -> "the server isn't running"
+                in 200..299 -> return
+                404 -> "it was already answered"
+                else -> "HTTP $status"
+            }
+        } catch (error: Exception) {
+            error.message ?: error.javaClass.simpleName
+        }
+        notify(project, "Couldn't ${if (decision == "once") "approve" else "reject"} the edit: $failed.", NotificationType.ERROR)
+    }
+
+    // ---------------------------------------------------------------------------------------------
     // Sessions
 
     fun pickSession() {
@@ -449,6 +561,10 @@ class KeteProject(private val project: Project) : Disposable {
     }
 
     fun attentionChanged(change: Change) {
+        (change as? Change.Asked)?.proposal?.let {
+            proposals[it.id] = it
+            syncProposed()
+        }
         if (chatVisible() || !KeteSettingsService.get().state.notifications) return
         when (change) {
             is Change.Asked -> notify(
