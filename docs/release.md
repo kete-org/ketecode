@@ -97,7 +97,7 @@ Everything below is created by a maintainer; no workflow creates repositories, s
    same scope would also work but is tied to a person; the workflow expects the app.
 3. **npm**: create the npm organization **`ketecode`** (the `@ketecode` scope), and an npm
    **granular access token** with read and write on the `@ketecode` scope (packages
-   `@ketecode/cli` and `@ketecode/cli-*`), 2FA "bypass for automation" as npm requires for CI. Add it to
+   `@ketecode/cli`, `@ketecode/cli-*` and `@ketecode/sdk`), 2FA "bypass for automation" as npm requires for CI. Add it to
    `distribution` as **`NPM_TOKEN`**. Note its expiry. npm provenance is added automatically once
    `kete-org/ketecode` is public (npm refuses provenance from a private repository).
 4. **Update signing key** (what `kete upgrade` verifies; ADR 0009). On a trusted machine:
