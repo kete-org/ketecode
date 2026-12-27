@@ -94,7 +94,7 @@ Goal: lead on context efficiency and safe autonomy, the any-model advantage.
 | E1 | SSO/SCIM | Claude Code | deferred by maintainer (2026-10-10) | L |
 | E2 | Proxy and custom CA verified end to end (`docs/network.md`) | Claude Code | **built 2026-12-27** | S |
 | E3 | **Local managed-settings file** that users can't override, for offline and self-hosted machines; most restrictive wins with platform policy | Claude Code | built (2026-12-27; docs/managed-settings.md) | M |
-| E4 | **Plugin bundles and marketplace browsing** in the CLI (commands, agents, hooks, MCP together), installing from the platform's marketplace and MCP registry; single skills install earlier through A9 | Claude Code | *new* | L |
+| E4 | **Plugin bundles and marketplace browsing** in the CLI (commands, agents, hooks, MCP together), installing from the platform's marketplace and MCP registry; single skills install earlier through A9 | Claude Code | built 2026-12-27 as `kete bundle` and `/bundle` (`docs/bundles.md`, `docs/tasks/2026-10-26-plugin-bundles`) | L |
 
 ### Milestone F — Reach (Wave 4)
 | # | Item | Source | Status | Size |

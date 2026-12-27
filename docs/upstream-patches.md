@@ -1372,6 +1372,21 @@ unchanged.
 `core/src/config/markdown.ts`; if either changes upstream, change the copy. If upstream starts scanning
 skills from other folders, update `list`.
 
+## Plugin bundles (feature/kete-plugin-install)
+
+`kete bundle …` (`cli/src/kete/bundle*.ts`, `source-fetch.ts` shared with `kete skill`; schema `kete/bundle.ts`) installs
+bundles into the folders and config keys upstream already reads. `kete plugin` stays upstream's.
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `cli/src/index.ts` | `bundle` handlers → `kete/bundle.ts` (one marked block) | the handler map is the only place a command's handler is registered |
+| `cli/src/commands/handlers/default.ts` | Passes `app.bundles` (`kete/bundle-tui.ts`) to the TUI unless `--server` is used | the TUI can't import the CLI |
+| `tui/src/context/runtime.tsx` | `TuiApp.bundles` | what the CLI hands the TUI is typed here |
+| `tui/src/plugin/builtins.ts` | Import; `KeteBundles` in `builtins` | builtin plugin registration list |
+
+**Sync checklist:** `bundle-plan.ts` writes agent and command files for `config/plugin/agent.ts` and `command.ts`: if
+their front-matter keys, name-from-path rule or `` !`…` `` pattern change upstream, check it still loads.
+
 ## Memory files (feature/memory-files)
 
 CLAUDE.md compatibility, `@path` imports and nested CLAUDE.md (`core/src/kete/memory-files.ts`,
