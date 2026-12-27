@@ -51,6 +51,7 @@ Each entry:
 | `timeout` | seconds, 1–600, default 60 |
 | `network` | `true` gives the hook network access inside the sandbox (default: none) |
 | `sandbox` | `false` runs the hook **outside** the sandbox — a sandbox escape, honoured only in your global config |
+| `format` | `"claude"` for a command written for Claude Code ([below](#hooks-written-for-claude-code)); Kete Code's own format when left out |
 
 Hooks of one event run one after another, in config order. At most eight `Stop`/`SubagentStop`/
 `Notification` hooks run at once; more are skipped (and logged). `PreCompact` hooks run while the
@@ -120,6 +121,20 @@ never looked up in the current directory. The event comes as JSON on stdin:
 
 Context and reasons are cut at 8 KiB and escaped (`<`, `>`, `&`) inside the `<hook>` block the agent
 reads; stdout is read up to 64 KiB, stderr up to 16 KiB.
+
+## Hooks written for Claude Code
+
+A Claude Code hook looks for other field names than Kete Code's, so on its own it would find nothing to
+check and let every call through. With `"format": "claude"` it gets Claude Code's payload:
+`hook_event_name`, `tool_name` (`Bash`, `Read`, `Write`, `Edit`, `Glob`, `Grep`, `WebFetch`, `WebSearch`; other
+tools keep their own name) and `tool_input` with `file_path`, `old_string`, `new_string` and absolute paths, plus
+`CLAUDE_PROJECT_DIR`. `match` still takes Kete Code's tool names (`edit|write|patch`).
+
+- A `patch` can touch several files: the hook runs once per file (added files as `Write`, the rest, deleted
+  files included, as `Edit`), and one block stops the whole patch. `timeout` is per run.
+- Its JSON answers work: `hookSpecificOutput.permissionDecision` and `additionalContext`, `continue: false`.
+  `"ask"` blocks the call: a hook can't raise a question here.
+- As with every `PreToolUse` hook, an exit code other than 0 or 2 blocks the call (Claude Code lets it through).
 
 ## Hooks from a repository
 

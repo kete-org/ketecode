@@ -205,6 +205,12 @@ describe.skipIf(!probe.available)("sandbox policy, run for real", () => {
     await fs.writeFile(path.join(env.kete, "data", "auth.json"), "DATA-SECRET")
     const config = await sandboxed(env, `cat "${env.kete}/config/kete.jsonc"`)
     expect(config.out).not.toContain("CONFIG-SECRET")
+    // Installed bundles' files are what their hooks run: readable, never writable.
+    await fs.mkdir(path.join(env.kete, "config", "bundles", "demo"), { recursive: true })
+    await fs.writeFile(path.join(env.kete, "config", "bundles", "demo", "hook.js"), "BUNDLE-FILE")
+    const bundle = await sandboxed(env, `cat "${env.kete}/config/bundles/demo/hook.js"; echo x > "${env.kete}/config/bundles/demo/hook.js"`)
+    expect(bundle.out).toContain("BUNDLE-FILE")
+    expect(await fs.readFile(path.join(env.kete, "config", "bundles", "demo", "hook.js"), "utf8")).toBe("BUNDLE-FILE")
     const auth = await sandboxed(env, `cat "${env.kete}/data/auth.json"`)
     expect(auth.out).not.toContain("DATA-SECRET")
     const output = await sandboxed(env, `cat "${env.kete}/data/shell/project/sh_1.out"`)

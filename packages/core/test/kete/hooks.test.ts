@@ -59,6 +59,7 @@ describe("settings", () => {
     expect(KeteHooksSettings.fingerprint(all.map((entry) => (entry.command === "say done" ? { ...entry, command: "say  done" } : entry)))).not.toBe(base)
     expect(KeteHooksSettings.fingerprint(all.map((entry) => (entry.timeout === 5 ? { ...entry, timeout: 6 } : entry)))).not.toBe(base)
     expect(KeteHooksSettings.fingerprint(all.map((entry) => (entry.timeout === 5 ? { ...entry, network: true } : entry)))).not.toBe(base)
+    expect(KeteHooksSettings.fingerprint(all.map((entry) => (entry.timeout === 5 ? { ...entry, format: "claude" } : entry)))).not.toBe(base)
     expect(KeteHooksSettings.fingerprint(all, [{ path: "scripts/hook.sh", sha256: "a".repeat(64) }])).not.toBe(base)
     expect(KeteHooksSettings.fingerprint(all, [{ path: "scripts/hook.sh", sha256: "a".repeat(64) }])).not.toBe(
       KeteHooksSettings.fingerprint(all, [{ path: "scripts/hook.sh", sha256: "b".repeat(64) }]),
@@ -555,6 +556,30 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
       projectPolicies: [{ action: "tool.use", resource: "hooks:*", effect: "deny" }],
     })
     expect(Exit.isFailure(await h.before("read"))).toBe(true)
+  })
+
+  test('format: "claude": Claude Code\'s payload, a run per file of a patch, and the block still holds', async () => {
+    const h = await setup({
+      user: {
+        PreToolUse: [
+          {
+            match: "edit|write|patch",
+            format: "claude",
+            command: `cat >> "${"$"}CLAUDE_PROJECT_DIR/calls.jsonl"; echo >> "${"$"}CLAUDE_PROJECT_DIR/calls.jsonl"; if grep -q '"file_path":"[^"]*secret.env"' "${"$"}KETE_HOOK_INPUT"; then echo "protected" >&2; exit 2; fi`,
+          },
+        ],
+      },
+    })
+    const patchText = "*** Begin Patch\n*** Add File: a.ts\n+x\n*** Delete File: secret.env\n*** End Patch"
+    expect(message(await h.before("patch", { patchText }))).toContain("Blocked by a PreToolUse hook: protected")
+    const calls = (await fs.readFile(h.file("calls.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line))
+    expect(calls.map((call) => [call.hook_event_name, call.tool_name, call.tool_input.file_path])).toEqual([
+      ["PreToolUse", "Write", h.file("a.ts")],
+      ["PreToolUse", "Edit", h.file("secret.env")],
+    ])
+    expect(Exit.isSuccess(await h.before("write", { path: "ok.ts", content: "x" }))).toBe(true)
+    // A patch the hook couldn't be shown is blocked, not let through.
+    expect(message(await h.before("patch", { patchText: "garbage" }))).toContain("can't check this tool's input")
   })
 
   test("PreToolUse gets the whole input; output is escaped inside <hook>", async () => {

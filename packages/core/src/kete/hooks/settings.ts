@@ -33,6 +33,8 @@ export interface Entry {
   readonly network: boolean
   /** `false`: asked to run outside the OS sandbox (honoured only for user hooks). */
   readonly sandbox: boolean
+  /** Written for Claude Code: gets its payload and answers in its format (claude.ts). */
+  readonly format?: "claude"
   readonly source: "user" | "project"
 }
 
@@ -71,6 +73,7 @@ export function collect(documents: ReadonlyArray<Document>, globalDirectory: str
           timeout: hook.timeout ?? DEFAULT_TIMEOUT,
           network: hook.network === true,
           sandbox: hook.sandbox !== false,
+          ...(hook.format === undefined ? {} : { format: hook.format }),
           source,
         })
   }
@@ -138,7 +141,7 @@ export async function referencedFiles(command: string, repository: string, cwd: 
 export function fingerprint(entries: ReadonlyArray<Entry>, files: ReadonlyArray<Referenced> = []): string {
   const project = entries
     .filter((entry) => entry.source === "project")
-    .map((entry) => [entry.event, entry.match ?? null, entry.timeout, entry.network, entry.sandbox, entry.command])
+    .map((entry) => [entry.event, entry.match ?? null, entry.timeout, entry.network, entry.sandbox, entry.command, ...(entry.format ? [entry.format] : [])])
   const referenced = [...files].sort((a, b) => a.path.localeCompare(b.path)).map((file) => [file.path, file.sha256])
   return createHash("sha256").update(JSON.stringify({ project, referenced })).digest("hex")
 }

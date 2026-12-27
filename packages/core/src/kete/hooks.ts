@@ -57,6 +57,7 @@ import { Permission } from "../permission.js"
 import { Session } from "../session.js"
 import type { SessionSchema } from "../session/schema.js"
 import { KeteHooksRun } from "./hooks/run.js"
+import { KeteHooksClaude } from "./hooks/claude.js"
 import { KeteHooksSettings } from "./hooks/settings.js"
 import { KeteHooksTrust } from "./hooks/trust.js"
 import { KeteSandbox } from "./sandbox.js"
@@ -147,6 +148,9 @@ function resultText(content: unknown) {
     .map((item) => (Predicate.isObject(item) && item.type === "text" && typeof item.text === "string" ? item.text : ""))
     .join("\n")
 }
+
+const blocks = (event: Event, outcome: KeteHooksRun.Outcome) =>
+  event === "PreToolUse" && (outcome.kind !== "ok" || outcome.decision === "deny")
 
 // Session IDs below come from the runtime's own events and tool calls; `as SessionSchema.ID` only
 // re-applies the brand the plain event data lost.
@@ -418,23 +422,34 @@ export function make(deps: Deps = {}) {
         const outcomes: Array<{ entry: Entry; outcome: KeteHooksRun.Outcome }> = []
         for (const entry of selected) {
           const where = yield* place(entries, entry, sessionID)
-          const outcome: KeteHooksRun.Outcome =
-            where.placement.kind === "refused"
-              ? { kind: "error", message: `not run: ${where.placement.reason}` }
-              : yield* KeteHooksRun.run({
-                  spawner: environment.spawner,
-                  command: entry.command,
-                  cwd,
-                  env: hookEnv(event, entry.source),
-                  payload: { event, session_id: sessionID, cwd, ...payload },
-                  timeout: entry.timeout,
-                  ...(where.sandbox ? { sandbox: where.sandbox } : {}),
-                })
-          if (outcome.kind === "error")
-            yield* Effect.logWarning("hook failed", { event, source: entry.source, command: entry.command.slice(0, 200), error: outcome.message })
-          outcomes.push({ entry, outcome })
+          const claude = entry.format === "claude"
+          // A Claude Code hook runs once per file of a patch; no payloads: it couldn't check the call.
+          const payloads = claude ? KeteHooksClaude.payloads(event, payload, { sessionID, cwd }) : [{ event, session_id: sessionID, cwd, ...payload }]
+          const results: KeteHooksRun.Outcome[] = []
+          if (where.placement.kind === "refused") results.push({ kind: "error", message: `not run: ${where.placement.reason}` })
+          else if (!payloads) results.push({ kind: "error", message: "can't check this tool's input" })
+          else
+            for (const item of payloads) {
+              const outcome = yield* KeteHooksRun.run({
+                spawner: environment.spawner,
+                command: entry.command,
+                cwd,
+                env: { ...hookEnv(event, entry.source), ...(claude ? { CLAUDE_PROJECT_DIR: cwd } : {}) },
+                payload: item,
+                timeout: entry.timeout,
+                ...(claude ? { interpret: KeteHooksClaude.interpret } : {}),
+                ...(where.sandbox ? { sandbox: where.sandbox } : {}),
+              })
+              results.push(outcome)
+              if (blocks(event, outcome)) break
+            }
+          for (const outcome of results) {
+            if (outcome.kind === "error")
+              yield* Effect.logWarning("hook failed", { event, source: entry.source, command: entry.command.slice(0, 200), error: outcome.message })
+            outcomes.push({ entry, outcome })
+          }
           // A PreToolUse hook that blocks ends the event: later hooks don't run.
-          if (event === "PreToolUse" && (outcome.kind !== "ok" || outcome.decision === "deny")) break
+          if (results.some((outcome) => blocks(event, outcome))) break
         }
         return outcomes
       })
