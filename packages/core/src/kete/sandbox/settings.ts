@@ -26,7 +26,7 @@ export type Network = (typeof networks)[number]
 export interface Settings {
   readonly mode: Mode
   /** Where `mode` came from, for messages. */
-  readonly modeSource: "default" | "global config" | typeof publicName | "project config"
+  readonly modeSource: "default" | "global config" | typeof publicName | "project config" | "administrator's settings"
   readonly network: Network
   readonly caches: boolean
   /** Without network, whether this machine's loopback services stay reachable (macOS). */
@@ -45,6 +45,8 @@ export interface Document {
   /** The file the document came from; documents without one count as project configuration. */
   readonly path?: string
   readonly sandbox?: ConfigKete.Sandbox
+  /** From the administrator's settings: only tightens, and its allow lists replace the user's. */
+  readonly managed?: boolean
 }
 
 const stricter = <T extends string>(order: ReadonlyArray<T>, a: T, b: T) => (order.indexOf(a) >= order.indexOf(b) ? a : b)
@@ -64,7 +66,7 @@ export function resolve(input: {
   readonly env?: Record<string, string | undefined>
 }): Settings {
   const env = input.env ?? process.env
-  const user = input.documents.filter((doc) => doc.sandbox && doc.path && inside(doc.path, input.globalDirectory))
+  const user = input.documents.filter((doc) => doc.sandbox && !doc.managed && doc.path && inside(doc.path, input.globalDirectory))
   const project = input.documents.filter((doc) => doc.sandbox && !user.includes(doc))
   const ignored: string[] = []
 
@@ -111,7 +113,7 @@ export function resolve(input: {
       const next = stricter(modes, mode, sandbox.mode)
       if (next !== mode) {
         mode = next
-        modeSource = "project config"
+        modeSource = doc.managed ? "administrator's settings" : "project config"
       } else if (sandbox.mode !== mode) ignored.push(`mode "${sandbox.mode}"`)
     }
     if (sandbox.network) {
@@ -123,8 +125,13 @@ export function resolve(input: {
     else if (sandbox.caches === true && !caches) ignored.push("caches true")
     if (sandbox.loopback === false) loopback = false
     else if (sandbox.loopback === true && !loopback) ignored.push("loopback true")
-    if (sandbox.allowWrite?.length) ignored.push("allowWrite")
-    if (sandbox.allowRead?.length) ignored.push("allowRead")
+    if (doc.managed) {
+      allowWrite.splice(0, allowWrite.length, ...(sandbox.allowWrite ?? []))
+      allowRead.splice(0, allowRead.length, ...(sandbox.allowRead ?? []))
+    } else {
+      if (sandbox.allowWrite?.length) ignored.push("allowWrite")
+      if (sandbox.allowRead?.length) ignored.push("allowRead")
+    }
     denyRead.push(...(sandbox.denyRead ?? []))
     denyWrite.push(...(sandbox.denyWrite ?? []))
   }

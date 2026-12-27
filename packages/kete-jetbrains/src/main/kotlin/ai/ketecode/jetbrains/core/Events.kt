@@ -10,7 +10,7 @@ data class Event(val type: String, val data: Any?)
 data class Attention(val pending: Map<String, String> = emptyMap(), val busy: Set<String> = emptySet())
 
 sealed interface Change {
-    data class Asked(val sessionID: String, val action: String) : Change
+    data class Asked(val sessionID: String, val action: String, val proposal: Proposal? = null) : Change
     data class Finished(val sessionID: String) : Change
 }
 
@@ -26,7 +26,7 @@ object Events {
             val id = data.string("id")
             val session = data.string("sessionID")
             if (id != null && session != null)
-                return Reduced(state.copy(pending = state.pending + (id to session)), Change.Asked(session, data.string("action") ?: ""))
+                return Reduced(state.copy(pending = state.pending + (id to session)), Change.Asked(session, data.string("action") ?: "", Proposal.of(data)))
         }
         if (event.type == "permission.replied") {
             val id = data.string("requestID") ?: return Reduced(state)

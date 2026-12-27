@@ -41,6 +41,7 @@ import { KeteSandboxPlans } from "./sandbox/plans.js"
 import { KeteSandboxProbe } from "./sandbox/probe.js"
 import { KeteSandboxResolve } from "./sandbox/resolve.js"
 import { KeteSandboxSettings } from "./sandbox/settings.js"
+import { KeteManagedSettings } from "./managed-settings.js"
 
 export const Actions = KeteSandboxActions
 export const Settings = KeteSandboxSettings
@@ -64,7 +65,7 @@ export const availability = Effect.promise(() => (probed ??= KeteSandboxProbe.pr
 export const settingsFrom = (entries: ReadonlyArray<Entry>, globalDirectory: string, env?: Record<string, string | undefined>) =>
   KeteSandboxSettings.resolve({
     documents: entries.flatMap((entry) =>
-      entry.type === "document" ? [{ path: entry.path, sandbox: entry.info.kete?.sandbox }] : [],
+      entry.type === "document" ? [{ path: entry.path, sandbox: entry.info.kete?.sandbox, managed: KeteManagedSettings.is(entry) }] : [],
     ),
     globalDirectory,
     env,

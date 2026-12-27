@@ -512,6 +512,15 @@
         "@typescript/native-preview": "7.0.0-dev.20251207.1",
       },
     },
+    "packages/kete-sdk": {
+      "name": "@ketecode/sdk",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@tsconfig/bun": "catalog:",
+        "@types/bun": "catalog:",
+        "@typescript/native": "catalog:",
+      },
+    },
     "packages/kete-tools": {
       "name": "@ketecode/tools",
       "dependencies": {
@@ -1803,6 +1812,8 @@
     "@js-temporal/polyfill": ["@js-temporal/polyfill@0.5.1", "", { "dependencies": { "jsbi": "^4.3.0" } }, "sha512-hloP58zRVCRSpgDxmqCWJNlizAlUgJFqG2ypq79DCvyv9tHjRYMDOcPFjzfl/A1/YxDvRCZz8wvZvmapQnKwFQ=="],
 
     "@ketecode/harness-plugin": ["@ketecode/harness-plugin@workspace:packages/kete-harness-plugin"],
+
+    "@ketecode/sdk": ["@ketecode/sdk@workspace:packages/kete-sdk"],
 
     "@ketecode/tools": ["@ketecode/tools@workspace:packages/kete-tools"],
 

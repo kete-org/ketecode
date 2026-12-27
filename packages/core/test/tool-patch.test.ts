@@ -351,6 +351,24 @@ describe("PatchTool", () => {
     }),
   )
 
+  // kete_change start: the editors apply the request's patch to the file (docs/tasks/2026-12-27-edit-preview)
+  it.live("asks with a patch that keeps the file's indentation", () =>
+    withTempTool((directory, registry) =>
+      Effect.gen(function* () {
+        yield* Effect.promise(() => fs.writeFile(path.join(directory, "indented.txt"), "    one\n    two\n"))
+        const settled = yield* executeTool(
+          registry,
+          call("*** Begin Patch\n*** Update File: indented.txt\n@@\n     one\n-    two\n+    three\n*** End Patch"),
+        )
+        expect(assertions.find((input) => input.action === "edit")?.metadata?.files).toMatchObject([
+          { file: "indented.txt", patch: expect.stringContaining("\n     one\n-    two\n+    three\n") },
+        ])
+        expect(settled.metadata?.files?.[0]?.patch).toContain("\n one\n-two\n+three\n")
+      }),
+    ),
+  )
+  // kete_change end
+
   it.live("moves and updates a file", () =>
     withTempDir((tmp) => {
       reset()

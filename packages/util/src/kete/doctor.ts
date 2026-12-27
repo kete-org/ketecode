@@ -29,7 +29,7 @@ export interface Check {
 export interface RuntimeReport {
   readonly files: ReadonlyArray<{
     readonly path: string
-    readonly scope: "global" | "project" | "explicit"
+    readonly scope: "managed" | "global" | "project" | "explicit"
     readonly state: "ok" | "warnings" | "invalid" | "rejected" | "unreadable"
     readonly messages: readonly string[]
   }>
@@ -171,7 +171,7 @@ function runtime(facts: Facts): Check[] {
   ]
 }
 
-const scopes = { global: "your config", project: "project config", explicit: "config" } as const
+const scopes = { managed: "administrator's settings", global: "your config", project: "project config", explicit: "config" } as const
 
 function config(facts: Facts): Check[] {
   const report = facts.report

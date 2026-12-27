@@ -11,6 +11,7 @@ export type TuiApp = Readonly<{
   channel: string
   /** The current release's highlights, embedded only in stable release builds. */
   highlights?: ReadonlyArray<TuiHighlight>
+  bundles?: import("../kete/bundles").Bundles // kete_change: /bundle; absent when the server is elsewhere
 }>
 
 export type TuiPaths = Readonly<{

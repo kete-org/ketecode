@@ -1,4 +1,4 @@
-// The files an `edit`, `write` or `patch` call names, read from its input: since upstream v2.5.1 the tools'
+// The files an `edit`, `write`, `patch` or `notebook` call changes, read from its input: since upstream v2.5.1 the tools'
 // results are plain text. Paths are as the model wrote them; resolve them with `FileAccess.resolve`.
 
 export * as KeteTouchedFiles from "./touched-files.js"
@@ -21,6 +21,10 @@ export function from(tool: string, input: unknown): ReadonlyArray<Touched> {
   if (tool === "edit" || tool === "write") {
     const path = stringField(input, "path")
     return path === undefined ? [] : [{ path, operation: tool }]
+  }
+  if (tool === "notebook") {
+    const path = stringField(input, "path")
+    return path === undefined || stringField(input, "action") === "view" ? [] : [{ path, operation: "edit" }]
   }
   if (tool !== "patch") return []
   const parsed = Patch.parse(stringField(input, "patchText") ?? "")

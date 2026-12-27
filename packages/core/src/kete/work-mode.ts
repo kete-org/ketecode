@@ -51,7 +51,7 @@ const MAX_CACHE = 1000
 type Rule = KeteAudit.WorkRefusalLine["rule"]
 
 /** Tools every Work session has (whatever the profile); the shell and web tools depend on it. */
-const BASE_TOOLS = ["read", "glob", "grep", "edit", "write", "patch", "todowrite", "skill", "subagent", "question", "present_plan"]
+const BASE_TOOLS = ["read", "glob", "grep", "edit", "write", "patch", "notebook", "todowrite", "skill", "subagent", "question", "present_plan"]
 
 /** The only tools a Work session has. MCP is never included, whatever `profile.mcp` says (fail closed). */
 export function allowedTools(profile: KeteModesRpc.Profile): ReadonlySet<string> {

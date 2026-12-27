@@ -106,7 +106,7 @@ jobs:
         # <product code>:<version>. IC 2024.3 is the oldest supported (sinceBuild 243); IC 2025.2 is
         # the last IntelliJ IDEA Community with Linux builds; the rest are the current releases. Pull
         # requests run only the first; pushes to main and workflow_dispatch run all six.
-        ide: ${{ fromJSON(github.event_name == 'pull_request' && '["IC:2024.3.7"]' || '["IC:2024.3.7", "IC:2025.2.6", "IU:2026.2.3", "PY:2026.2.3", "WS:2026.2.3", "GO:2026.2.3"]') }}
+        ide: ${{ fromJSON(github.event_name == 'pull_request' && '["IC:2024.3.7"]' || '["IC:2024.3.7", "IC:2025.2.6", "IU:2026.2.3", "PY:2026.3.2", "WS:2026.3.2", "GO:2026.3.2"]') }}
     steps:
       # An IDE download plus its extracted copy outgrow the runner's free disk with the preinstalled toolchains.
       - name: Free disk space

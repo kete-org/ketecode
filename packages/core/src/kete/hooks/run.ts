@@ -127,6 +127,8 @@ export interface Input {
   readonly cwd: string
   readonly env: Record<string, string>
   readonly payload: unknown
+  /** Reads the finished command's answer; default: `interpret`. */
+  readonly interpret?: typeof interpret
   /** Seconds. */
   readonly timeout: number
   /** Runs it in the OS sandbox; unsandboxed when undefined. */
@@ -172,7 +174,7 @@ export const run = (input: Input): Effect.Effect<Outcome> =>
         yield* handle.kill({ killSignal: "SIGTERM" }).pipe(Effect.ignore)
         return { kind: "error", message: `timed out after ${input.timeout} s` } satisfies Outcome
       }
-      return interpret(Number(exit.value), yield* Fiber.join(stdout), yield* Fiber.join(stderr))
+      return (input.interpret ?? interpret)(Number(exit.value), yield* Fiber.join(stdout), yield* Fiber.join(stderr))
     }),
   ).pipe(
     Effect.catchCause((cause) =>

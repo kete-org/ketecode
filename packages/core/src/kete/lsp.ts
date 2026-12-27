@@ -54,6 +54,7 @@ import { KeteSandboxResolve } from "./sandbox/resolve.js"
 import { KeteBubblewrap } from "./sandbox/bubblewrap.js"
 import { KeteSeatbelt } from "./sandbox/seatbelt.js"
 import { KeteToolEnv } from "./tool-env.js"
+import { KeteManagedSettings } from "./managed-settings.js"
 
 export const MAX_SERVERS = 4
 /** Files whose diagnostics one edit waits for (the rest of a large patch is skipped). */
@@ -236,12 +237,13 @@ export function make(deps: Deps = {}) {
           // Without an active sandbox: only when the user's global config opts in, and never when a
           // policy denies leaving the sandbox (organization statements, or the global config's own).
           const unsandboxed = async (why: string): Promise<Launch | undefined> => {
-            const user = entries.filter((entry) => entry.type === "document" && userDocument(entry.path))
+            const user = entries.filter((entry) => entry.type === "document" && userDocument(entry.path) && !KeteManagedSettings.is(entry))
             const optedIn = user.some((entry) => entry.type === "document" && entry.info.kete?.lsp?.unsandboxed === true)
             const policies = [
               ...user.flatMap((entry) => (entry.type === "document" ? (entry.info.policies ?? []) : [])),
               // An organization's statements arrive as integration documents (the OpenCode Console's, upstream v2.2)
               ...entries.flatMap((entry) => (entry instanceof ConfigIntegration.Document ? (entry.info.policies ?? []) : [])),
+              ...entries.flatMap((entry) => (entry.type === "document" && KeteManagedSettings.is(entry) ? (entry.info.policies ?? []) : [])),
             ]
             if (!unsandboxedAllowed({ mode: settings.mode, optedIn, policies })) {
               await Effect.runPromise(

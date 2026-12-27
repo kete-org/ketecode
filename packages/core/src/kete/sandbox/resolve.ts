@@ -486,9 +486,13 @@ export async function resolve(input: Input, placeholders: Placeholders): Promise
       ...(await Promise.all([input.kete.config, input.kete.data, input.kete.state, input.kete.log].map(real))),
       ...(await Promise.all(input.settings.denyRead.map(expand))),
     ]).filter((value) => !allowRead.includes(value))
+    const bundles = path.join(await real(input.kete.config), "bundles")
     const visibleCandidates = unique([
       ...(await Promise.all(credentialExceptions.map(homeRelative))),
       await real(input.shellOutput),
+      // Installed bundles' files (`kete bundle`): third-party code their hooks run, never credentials. Only
+      // the folder itself: a symlink there doesn't open whatever it points to.
+      ...((await real(bundles)) === bundles ? [bundles] : []),
       ...allowRead,
     ]).filter((value) => hiddenPaths.some((hidden) => within(value, hidden) && value !== hidden))
 

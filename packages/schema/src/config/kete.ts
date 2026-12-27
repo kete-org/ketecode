@@ -154,6 +154,10 @@ export class Hook extends Schema.Class<Hook>("ConfigKete.Hook")({
     description:
       "false runs the hook outside the OS sandbox, with your full access: a sandbox escape. Honoured only in the global config; never when a policy denies sandbox_off.",
   }),
+  format: Schema.Literal("claude").pipe(optional).annotate({
+    description:
+      'The format the command was written for. "claude": it gets Claude Code\'s tool names and fields on stdin (one run per file of a patch) and may answer with its JSON. `match` still takes Kete Code\'s tool names. Default: Kete Code\'s own format.',
+  }),
 }) {}
 
 const hookList = (description: string) => Schema.Array(Hook).pipe(optional).annotate({ description })

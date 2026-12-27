@@ -31,7 +31,7 @@ export type FileState = typeof FileState.Type
 
 export const File = Schema.Struct({
   path: Schema.String,
-  scope: Schema.Literals(["global", "project", "explicit"]),
+  scope: Schema.Literals(["managed", "global", "project", "explicit"]),
   state: FileState,
   messages: Schema.Array(Schema.String),
 }).annotate({ identifier: "KeteDoctor.File" })
