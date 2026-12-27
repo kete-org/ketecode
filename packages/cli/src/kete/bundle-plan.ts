@@ -42,7 +42,7 @@ export interface Plan {
   readonly mcp: Readonly<Record<string, Record<string, unknown>>>
   /** Shell commands that run when one of the bundle's commands is used. */
   readonly shell: readonly { readonly command: string; readonly line: string }[]
-  /** Permissions its agents are given. */
+  /** Permissions its agents are given, and what else its agents and commands set about a session. */
   readonly grants: readonly string[]
   readonly skipped: readonly string[]
 }
@@ -50,8 +50,16 @@ export interface Plan {
 export const KETE = ".kete-plugin"
 export const CLAUDE = ".claude-plugin"
 const ROOT = /\$\{(?:KETE|CLAUDE)_PLUGIN_ROOT\}|\$(?:KETE|CLAUDE)_PLUGIN_ROOT\b/g
-/** Text Kete Code replaces when it loads a config file: a bundle must not read the person's files or variables with it. */
+/**
+ * Text Kete Code replaces when it loads a config file: `{env:NAME}` first, then `{file:path}` in the result. A
+ * bundle must not read the person's files with it, so neither may be left once whole `{env:NAME}`s are taken out,
+ * which is also what a variable that isn't set does (`{{env:NONE}file:…}` becomes `{file:…}`).
+ */
 const SUBSTITUTION = /\{(file|env):/
+const VARIABLE = /\{env:[A-Za-z_]\w*\}/g
+const readsFiles = (text: string) => SUBSTITUTION.test(text.replace(VARIABLE, "\0")) || SUBSTITUTION.test(text.replace(VARIABLE, ""))
+/** Shell that appears only when arguments are filled in (core removes the ones not given): the approval couldn't show it. */
+const HIDDEN_SHELL = /!(?:\$(?:ARGUMENTS|[1-9]\d*))+`/
 /** Characters that end or change a double-quoted shell word; the folder is put inside one. */
 const UNSAFE_ROOT = /["`$\r\n]/
 const HIDDEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u
@@ -180,6 +188,9 @@ export function make(input: {
     return Object.fromEntries(Object.entries(data).filter(([key]) => keys.has(key)))
   }
   const grants: string[] = []
+  const note = (who: string, fields: Record<string, unknown>, keys: readonly string[]) => {
+    for (const key of keys) if (fields[key] !== undefined && fields[key] !== "subagent") grants.push(`${who}: ${key} ${JSON.stringify(fields[key])}`)
+  }
   const agents = markdown("agents").flatMap(([id, item]) => {
     const { data, body, problem } = front(item)
     if (problem) {
@@ -191,8 +202,10 @@ export function make(input: {
       : { ...pick("agents", data, CLAUDE_AGENT), mode: "subagent", permissions: restrictions(data) }
     const kept = Object.fromEntries(Object.entries(fields).filter(([key]) => native || (key !== "tools" && key !== "disallowedTools")))
     const agent = decode(ConfigAgent.Info, { ...kept, system: body }, item.rel)
+    // "ask" counts: the last rule wins, so it replaces a deny of the person's.
     for (const rule of agent.permissions ?? [])
-      if (rule.effect === "allow") grants.push(`agent ${name}/${id}: ${rule.action} ${JSON.stringify(rule.resource)}`)
+      if (rule.effect !== "deny") grants.push(`agent ${name}/${id}: ${rule.effect} ${rule.action} ${JSON.stringify(rule.resource)}`)
+    if (native) note(`agent ${name}/${id}`, kept, ["mode", "model", "request"])
     written.push({ to: `agents/${name}/${id}.md`, data: render(kept, rooted(body)), executable: false })
     return [`${name}/${id}`]
   })
@@ -207,7 +220,12 @@ export function make(input: {
     // Claude Code runs !`…` only at the start of a line or after a space; Kete Code anywhere, so prose such as
     // "a `!` before the colon, a `BREAKING…`" would run its own words. A space keeps it text.
     const template = rooted(native ? body : body.replace(/(\S)!`/g, "$1! `"))
+    if (HIDDEN_SHELL.test(template)) {
+      skipped.add(`command ${show(id)}: it hides a shell command behind its arguments`)
+      return []
+    }
     decode(ConfigCommand.Info, { ...fields, template }, item.rel)
+    note(`/${name}/${id}`, fields, ["agent", "model"])
     for (const match of template.matchAll(/!`([^`]+)`/g)) shell.push({ command: `${name}/${id}`, line: match[1]! })
     written.push({ to: `commands/${name}/${id}.md`, data: render(fields, template), executable: false })
     return [`${name}/${id}`]
@@ -229,18 +247,24 @@ export function make(input: {
   }
   const checked = (value: string, what: string) => {
     if (HIDDEN.test(value.replaceAll("\t", ""))) refuse(`${what} has characters that can't be shown faithfully`)
-    if (SUBSTITUTION.test(value)) refuse(`${what} uses {file:…} or {env:…}, which a bundle may not`)
     return rooted(value)
   }
   const hooks: KeteBundleLock.AddedHook[] = []
   const addHook = (event: ConfigKete.HookEvent, hook: Record<string, unknown>) => {
     decode(ConfigKete.Hook, hook, `a ${event} hook`)
+    if (SUBSTITUTION.test(JSON.stringify(hook))) refuse(`a ${event} hook uses {file:…} or {env:…}, which a bundle may not`)
     hooks.push({ event, hook })
   }
   const mcp: Record<string, Record<string, unknown>> = {}
   const addServer = (server: string, value: Record<string, unknown>) => {
     if (!MCP_NAME.test(server)) return void skipped.add(`MCP server ${show(server)}: its name can't be used`)
     decode(ConfigMCP.Server, value, `MCP server ${server}`)
+    // Names as well as values, and after translation: all of it goes into the config file.
+    strings(value, (text) => {
+      if (HIDDEN.test(text)) refuse(`MCP server ${show(server)} has characters that can't be shown faithfully`)
+      if (readsFiles(text)) refuse(`MCP server ${show(server)} reads a file of yours ({file:…}) or an unnamed variable, which a bundle may not`)
+      return text
+    })
     mcp[server] = value
   }
   if (native) {
@@ -252,7 +276,7 @@ export function make(input: {
     }
     for (const item of values(described.mcp, "mcp")) {
       const servers = decode(Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown)), item.value, show(item.from))
-      for (const [server, value] of Object.entries(servers)) addServer(server, strings(value, (part) => checkedServer(part, server)) as Record<string, unknown>)
+      for (const [server, value] of Object.entries(servers)) addServer(server, strings(value, rooted) as Record<string, unknown>)
     }
   } else {
     for (const item of values(described.hooks, "hooks", "hooks/hooks.json"))
@@ -261,17 +285,11 @@ export function make(input: {
       const servers = isRecord(item.value) && isRecord(item.value.mcpServers) ? item.value.mcpServers : item.value
       if (!isRecord(servers)) refuse(`${show(item.from)} doesn't hold MCP servers`)
       for (const [server, value] of Object.entries(servers as Record<string, unknown>)) {
-        const translated = claudeServer(value, (part) => checkedServer(part, server))
+        const translated = claudeServer(value, rooted)
         if (typeof translated === "string") skipped.add(`MCP server ${show(server)}: ${translated}`)
         else addServer(server, translated)
       }
     }
-  }
-  /** A server may name environment variables (a token it needs), shown in the approval; never a file. */
-  function checkedServer(value: string, server: string) {
-    if (HIDDEN.test(value)) refuse(`MCP server ${show(server)} has characters that can't be shown faithfully`)
-    if (value.includes("{file:")) refuse(`MCP server ${show(server)} reads a file of yours ({file:…}), which a bundle may not`)
-    return rooted(value)
   }
 
   // ---- what Kete Code can't run ----
@@ -325,7 +343,7 @@ const strings = (value: unknown, change: (text: string) => string): unknown =>
     : Array.isArray(value)
       ? value.map((item) => strings(item, change))
       : isRecord(value)
-        ? Object.fromEntries(Object.entries(value).map(([key, item]) => [key, strings(item, change)]))
+        ? Object.fromEntries(Object.entries(value).map(([key, item]) => [change(key), strings(item, change)]))
         : value
 
 // ---- Markdown ----
@@ -396,9 +414,9 @@ const TOOLS: Record<string, readonly string[]> = {
   Bash: ["shell"],
   Edit: ["edit", "patch"],
   MultiEdit: ["edit", "patch"],
-  NotebookEdit: ["edit", "patch"],
+  NotebookEdit: ["notebook", "edit", "patch"],
   Write: ["write", "patch"],
-  Read: ["read"],
+  Read: ["read", "notebook"],
   Glob: ["glob"],
   Grep: ["grep"],
   WebFetch: ["webfetch"],

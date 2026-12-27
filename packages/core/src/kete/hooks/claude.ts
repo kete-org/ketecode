@@ -7,9 +7,10 @@
 
 export * as KeteHooksClaude from "./claude.js"
 
-import path from "path"
 import { Result } from "effect"
+import { Global } from "@opencode/util/global"
 import { Patch } from "@opencode/util/patch"
+import { FileAccess } from "../../file-access.js"
 import { KeteHooksRun } from "./run.js"
 
 export interface Call {
@@ -27,6 +28,11 @@ const tools: Record<string, { name: string; fields?: Record<string, string>; req
     fields: { path: "file_path", oldString: "old_string", newString: "new_string", replaceAll: "replace_all" },
     required: "path",
   },
+  notebook: {
+    name: "NotebookEdit",
+    fields: { path: "notebook_path", action: "edit_mode", cell: "cell_id", source: "new_source", cellType: "cell_type" },
+    required: "path",
+  },
   glob: { name: "Glob", required: "pattern" },
   grep: { name: "Grep", required: "pattern" },
   webfetch: { name: "WebFetch", required: "url" },
@@ -37,27 +43,34 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
 /** The calls a Claude Code hook sees for this tool call, or undefined when the input can't be read. */
-export function calls(tool: string, input: unknown, cwd: string): ReadonlyArray<Call> | undefined {
-  if (tool === "patch") return isRecord(input) && typeof input.patchText === "string" ? patch(input.patchText, cwd) : undefined
+export function calls(tool: string, input: unknown, cwd: string, home = Global.Path.home): ReadonlyArray<Call> | undefined {
+  // As the tools resolve a path (`~` included), or the hook would check another file.
+  const resolve = (file: string) => FileAccess.resolvePath(cwd, file, home)
+  if (tool === "patch") return isRecord(input) && typeof input.patchText === "string" ? patch(input.patchText, resolve) : undefined
+  if (tool === "notebook" && isRecord(input) && input.action === "view")
+    return typeof input.path === "string" ? [{ tool_name: "Read", tool_input: { file_path: resolve(input.path) } }] : undefined
   const known = Object.hasOwn(tools, tool) ? tools[tool] : undefined
   if (!known) return [{ tool_name: tool, tool_input: isRecord(input) ? input : {} }]
   if (!isRecord(input) || typeof input[known.required] !== "string") return undefined
+  // A tool ignores fields it doesn't have; here one named like a translated field would hide the real value.
+  const names = Object.values(known.fields ?? {})
+  if (Object.keys(input).some((key) => names.includes(key))) return undefined
   const renamed = Object.entries(input).map(([key, value]): [string, unknown] => {
     const name = known.fields?.[key] ?? key
-    return [name, name === "file_path" ? path.resolve(cwd, String(value)) : value]
+    return [name, name === "file_path" || name === "notebook_path" ? resolve(String(value)) : value]
   })
   return [{ tool_name: known.name, tool_input: Object.fromEntries(renamed) }]
 }
 
-function patch(text: string, cwd: string): Call[] | undefined {
+function patch(text: string, resolve: (file: string) => string): Call[] | undefined {
   const parsed = Patch.parse(text)
   if (Result.isFailure(parsed)) return undefined
   const edit = (file: string, before: string, after: string): Call => ({
     tool_name: "Edit",
-    tool_input: { file_path: path.resolve(cwd, file), old_string: before, new_string: after },
+    tool_input: { file_path: resolve(file), old_string: before, new_string: after },
   })
   return parsed.success.flatMap((hunk): Call[] => {
-    if (hunk.type === "add") return [{ tool_name: "Write", tool_input: { file_path: path.resolve(cwd, hunk.path), content: hunk.contents } }]
+    if (hunk.type === "add") return [{ tool_name: "Write", tool_input: { file_path: resolve(hunk.path), content: hunk.contents } }]
     // Claude Code has no delete tool; the file still has to pass a hook that protects it.
     if (hunk.type === "delete") return [edit(hunk.path, "", "")]
     const before = hunk.chunks.flatMap((chunk) => chunk.oldLines).join("\n")

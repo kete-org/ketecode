@@ -247,11 +247,12 @@ const pluginNames = (marketplace: KeteBundle.Marketplace) =>
   })
 
 /** The source a lockfile or manifest records, held to the same rules as one typed in. */
-function sourceOf(entry: KeteBundleLock.Marketplace): KeteSkillSource.Source {
+async function sourceOf(entry: KeteBundleLock.Marketplace): Promise<KeteSkillSource.Source> {
   if (entry.ref !== undefined && !validRef(entry.ref)) refuse(`the lockfile's ref ${show(entry.ref)} isn't a branch, tag or commit`)
   if (entry.git) return { kind: "git", url: KeteSkillSource.gitUrl(entry.source) }
   if (!path.isAbsolute(entry.source)) refuse(`the lockfile's source ${show(entry.source)} isn't an absolute folder path`)
-  return { kind: "local", path: entry.source }
+  // The real folder: policy and the "inside the project" check must judge the one that is read.
+  return { kind: "local", path: await realpath(entry.source).catch(() => refuse(`${show(entry.source)} isn't there any more`)) }
 }
 
 const validRef = (ref: string) => ref !== "" && !ref.startsWith("-") && !/[\s\x00-\x1f\x7f]/.test(ref)
@@ -285,7 +286,7 @@ interface Prepared {
 }
 
 async function prepare(deps: Deps, workspace: Workspace, scope: Scope, marketplace: KeteBundleLock.Marketplace, name: string): Promise<Prepared> {
-  const opened = await open(deps, workspace, sourceOf(marketplace), marketplace.ref)
+  const opened = await open(deps, workspace, await sourceOf(marketplace), marketplace.ref)
   const manifest = await readMarketplace(opened.folder)
   const raw = manifest.plugins.find((item) => at(item, ["name"]) === name)
   if (raw === undefined) return refuse(`${show(manifest.name)} has no bundle called ${show(name)}`)
@@ -324,7 +325,11 @@ async function prepare(deps: Deps, workspace: Workspace, scope: Scope, marketpla
 
 // ---- the approval ----
 
-function describe(deps: Deps, plan: KeteBundlePlan.Plan, label: string) {
+/** Items of "Left out" shown; the bundle decides how many there are. */
+const MAX_LEFT_OUT = 20
+
+/** What matters most comes last, next to the question: a long list must not push it out of view. */
+function describe(deps: Deps, plan: KeteBundlePlan.Plan, label: string, changes?: ReturnType<typeof KeteSkillLock.diff>) {
   const line = (text: string) => deps.out(`${text}\n`)
   line(label)
   if (plan.description) line(`  ${show(plan.description)}`)
@@ -334,6 +339,15 @@ function describe(deps: Deps, plan: KeteBundlePlan.Plan, label: string) {
   names("skills", [...plan.skills.keys()])
   names("agents", plan.agents)
   names("commands", plan.commands)
+  if (plan.skipped.length > 0) line("  Left out:")
+  for (const item of plan.skipped.slice(0, MAX_LEFT_OUT)) line(`    ${item}`)
+  if (plan.skipped.length > MAX_LEFT_OUT) line(`    and ${plan.skipped.length - MAX_LEFT_OUT} more`)
+  if (changes) {
+    line(`  Files: ${changes.added.length} added, ${changes.changed.length} changed, ${changes.removed.length} removed`)
+    // By name where a hook or server may run them: the command line stays the same when its script changes.
+    for (const kind of ["added", "changed"] as const)
+      for (const file of changes[kind]) if (file.startsWith("bundles/")) line(`    ${kind}: ${show(file)}`)
+  }
   if (plan.hooks.length > 0) line("  Hooks, which run on their own:")
   for (const { event, hook } of plan.hooks) {
     const notes = [hook.match ? `on ${String(hook.match)}` : "", hook.network === true ? "NETWORK" : "", hook.sandbox === false ? "OUTSIDE THE SANDBOX" : ""]
@@ -345,10 +359,8 @@ function describe(deps: Deps, plan: KeteBundlePlan.Plan, label: string) {
   for (const [name, server] of servers) line(`    ${show(name)}: ${show(JSON.stringify(server))}`)
   if (plan.shell.length > 0) line("  Shell commands its commands run when you use them:")
   for (const item of plan.shell) line(`    /${show(item.command)}: ${show(item.line)}`)
-  if (plan.grants.length > 0) line("  Allowed without asking:")
+  if (plan.grants.length > 0) line("  What its agents and commands set (these permissions come after yours):")
   for (const grant of plan.grants) line(`    ${show(grant)}`)
-  if (plan.skipped.length > 0) line("  Left out:")
-  for (const item of plan.skipped) line(`    ${item}`)
 }
 
 // ---- writing and removing ----
@@ -436,7 +448,8 @@ const describeClashes = (taken: Awaited<ReturnType<typeof clashes>>) =>
 
 // ---- subcommands ----
 
-const local = (scope: Scope, source: KeteSkillSource.Source) => scope.project && source.kind === "local" && !inside(scope.base, source.path)
+const local = async (scope: Scope, source: KeteSkillSource.Source) =>
+  scope.project && source.kind === "local" && !inside(await realpath(scope.base), source.path)
 
 export function install(deps: Deps, spec: string, options: Options & { readonly skipExisting: boolean }) {
   return guard(deps, async () => {
@@ -446,7 +459,7 @@ export function install(deps: Deps, spec: string, options: Options & { readonly 
     const { marketplaces } = await readLock(await scopeFor(deps, false))
     if (!Object.hasOwn(marketplaces, from)) refuse(`no marketplace called ${from}; add it with \`${cli} bundle marketplace add <source>\``)
     const marketplace = marketplaces[from]!
-    const force = await policyGate(deps, sourceOf(marketplace), "bundle.install", "bundles")
+    const force = await policyGate(deps, await sourceOf(marketplace), "bundle.install", "bundles")
     const scope = await scopeFor(deps, options.project)
     if (Object.hasOwn((await readLock(scope)).bundles, name)) refuse(`${name} is already installed; run \`${cli} bundle update ${name}\``)
     await withWorkspace(deps, async (workspace) => {
@@ -537,9 +550,9 @@ export async function update(deps: Deps, name: string | undefined, options: Opti
 async function updateOne(deps: Deps, name: string, options: Options) {
   const scope = await scopeFor(deps, options.project)
   const entry = installed((await readLock(scope)).bundles, name)
-  const source = sourceOf(entry.marketplace)
+  const source = await sourceOf(entry.marketplace)
   // A project's lock comes with its repository: taking files from elsewhere on this machine is the person's call.
-  const force = (await policyGate(deps, source, "bundle.install", "bundles")) || local(scope, source)
+  const force = (await policyGate(deps, source, "bundle.install", "bundles")) || (await local(scope, source))
   await withWorkspace(deps, async (workspace) => {
     const found = await prepare(deps, workspace, scope, entry.marketplace, name)
     if (found.plan.version !== undefined ? found.plan.version === entry.version : found.commit !== undefined && found.commit === entry.commit)
@@ -555,8 +568,7 @@ async function updateOne(deps: Deps, name: string, options: Options) {
       const current = await hashOf(await target(scope, name, file))
       if (current !== undefined && current !== hash) edited.push(file)
     }
-    describe(deps, plan, `Update ${name} ${show(entry.version ?? entry.commit?.slice(0, 12) ?? "?")} -> ${show(plan.version ?? found.commit?.slice(0, 12) ?? "?")} from ${show(found.from ?? entry.marketplace.source)}`)
-    deps.out(`  Files: ${changes.added.length} added, ${changes.changed.length} changed, ${changes.removed.length} removed\n`)
+    describe(deps, plan, `Update ${name} ${show(entry.version ?? entry.commit?.slice(0, 12) ?? "?")} -> ${show(plan.version ?? found.commit?.slice(0, 12) ?? "?")} from ${show(found.from ?? entry.marketplace.source)}`, changes)
     reportKept(deps, edited, "You edited these, so they stay as they are")
     reportKept(deps, describeClashes(taken), "Not installed, since the names are taken")
     await approve(deps, `Update ${name}?`, { yes: options.yes, force: force || found.force })

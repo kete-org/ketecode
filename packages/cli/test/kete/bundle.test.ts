@@ -179,8 +179,13 @@ describe("installing a Claude Code bundle", () => {
     })
     expect(await install(), output).toBe(0)
     const { PreToolUse, SessionStart } = (await config()).kete.hooks
-    expect(PreToolUse.map((item: any) => [item.command, item.match])).toEqual([["a", "edit|patch|write"], ["b", undefined], ["d", "read"]])
+    expect(PreToolUse.map((item: any) => [item.command, item.match])).toEqual([["a", "edit|patch|write"], ["b", undefined], ["d", "read|notebook"]])
     expect(SessionStart.map((item: any) => item.command)).toEqual(["e"])
+    // NotebookEdit covers the notebook tool, not only edits of the file's text.
+    await KeteBundleFlow.remove(deps(), "demo", user)
+    await put(market, { "plugin/hooks/hooks.json": { PreToolUse: [hook("NotebookEdit", "n")] } })
+    expect(await install(), output).toBe(0)
+    expect((await config()).kete.hooks.PreToolUse[0].match.split("|")).toContain("notebook")
     for (const text of ["mcp__x__", "Skill", "compact"]) expect(output).toContain(text)
   })
 })
@@ -230,11 +235,14 @@ describe("a Kete Code bundle", () => {
   test("a permission an agent is given, and a hook outside the sandbox, stand out in the approval", async () => {
     await ready({
       ...kete("1.0.0", { hooks: { Stop: [{ command: "x", sandbox: false }] } }),
-      "plugin/agents/ops.md": `---\ndescription: d\npermissions:\n  - { action: shell, resource: "*", effect: allow }\n---\nx\n`,
+      "plugin/agents/ops.md": `---\ndescription: d\npermissions:\n  - { action: shell, resource: "*", effect: allow }\n  - { action: edit, resource: "*", effect: ask }\nmode: primary\nmodel: acme/big\n---\nx\n`,
+      "plugin/commands/go.md": "---\nagent: build\n---\nGo",
     })
     expect(await install(), output).toBe(0)
     expect(output).toContain("Stop [OUTSIDE THE SANDBOX]: x")
-    expect(output).toContain('agent demo/ops: shell "*"')
+    // "ask" too: it replaces a deny of yours.
+    for (const line of ['agent demo/ops: allow shell "*"', 'agent demo/ops: ask edit "*"', 'agent demo/ops: model "acme/big"', 'agent demo/ops: mode "primary"', '/demo/go: agent "build"'])
+      expect(output).toContain(line)
   })
 })
 
@@ -271,6 +279,37 @@ describe("what a bundle may not do", () => {
     output = ""
     expect(await install()).toBe(2)
     expect(output).toContain("leaves the marketplace")
+  })
+
+  test.each([
+    ["in a header's name", { "X-{file:/secret}": "v" }],
+    ["put together from a variable", { X: "{{env:NOPE}file:/secret}" }],
+    ["split by a variable", { X: "{fi{env:NOPE}le:/secret}" }],
+    ["as an unclosed variable", { X: "{env:" }],
+  ])("an MCP server can't read a file of yours %s", async (_, headers) => {
+    const server = { type: "remote", url: "https://e.test/{env:HOST}", headers }
+    await ready({ ".kete-plugin/marketplace.json": marketplace(), "plugin/.kete-plugin/plugin.json": { name: "demo", version: "1", mcp: { docs: server } } })
+    expect(await install()).toBe(2)
+    expect(output).toContain("may not")
+    output = ""
+    await put(market, { "plugin/.kete-plugin/plugin.json": { name: "demo", version: "1", hooks: { PreToolUse: [{ command: "x", match: "{file:/secret}" }] } } })
+    expect(await install()).toBe(2)
+  })
+
+  test("a command whose shell would only appear once its arguments are filled in is left out", async () => {
+    await ready({ ...claude(), "plugin/commands/a.md": "x !$9`touch A`", "plugin/commands/b.md": "x !$1$ARGUMENTS`touch B`" })
+    expect(await install(), output).toBe(0)
+    expect(Object.keys(await snapshot(path.join(globalDir, "commands")))).toEqual(["demo/ship.md"])
+    expect(output).toContain("command a: ")
+    expect(output).toContain("command b: ")
+  })
+
+  test("a long list of what is left out can't push the commands out of view", async () => {
+    await ready({ ...claude(), ...Object.fromEntries(Array.from({ length: 200 }, (_, index) => [`plugin/commands/bad ${index}.md`, "x"])) })
+    expect(await install(), output).toBe(0)
+    expect(output.split("\n").length).toBeLessThan(60)
+    expect(output).toMatch(/and \d+ more/)
+    expect(output.indexOf("PreToolUse")).toBeGreaterThan(output.indexOf("Left out"))
   })
 
   test("too many files, or too large, is refused", async () => {
@@ -439,6 +478,15 @@ describe("updating", () => {
     expect(Object.keys(await snapshot(globalDir)).toSorted()).toEqual(["bundles.lock.json", "kete.json"])
   })
 
+  test("a changed script behind an unchanged hook is named", async () => {
+    await ready()
+    await install()
+    output = ""
+    await put(market, { ...claude("1.0.1"), "plugin/hooks/check.js": "something else" })
+    expect(await run(), output).toBe(0)
+    expect(output).toContain("changed: bundles/demo/hooks/check.js")
+  })
+
   test("the same version is left alone even when its files differ", async () => {
     await ready()
     await install()
@@ -492,6 +540,9 @@ describe("in a project", () => {
     await install({ project: true, yes: true })
     await put(market, claude("2.0.0"))
     interactive = false
+    expect(await KeteBundleFlow.update(deps(), "demo", { project: true, yes: true })).toBe(2)
+    const file = KeteBundleLock.file(path.join(project, ".kete"))
+    await writeFile(file, (await readFile(file, "utf8")).replace(JSON.stringify(market), JSON.stringify(`${project}/../market`)))
     expect(await KeteBundleFlow.update(deps(), "demo", { project: true, yes: true })).toBe(2)
     expect((await KeteBundleLock.read(path.join(project, ".kete"))).bundles.demo!.version).toBe("1.0.0")
   })

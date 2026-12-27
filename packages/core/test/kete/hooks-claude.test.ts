@@ -5,8 +5,9 @@ import path from "node:path"
 import { KeteHooksClaude } from "@opencode/core/kete/hooks/claude"
 
 const cwd = path.resolve("/repo")
+const home = path.resolve("/home/me")
 const at = (name: string) => path.join(cwd, name)
-const calls = (tool: string, input: unknown) => KeteHooksClaude.calls(tool, input, cwd)
+const calls = (tool: string, input: unknown) => KeteHooksClaude.calls(tool, input, cwd, home)
 
 describe("calls", () => {
   test("shell, read, write and edit take Claude's names, with absolute paths", () => {
@@ -50,6 +51,21 @@ describe("calls", () => {
     expect(calls("patch", { patchText: "not a patch" })).toBeUndefined()
     expect(calls("edit", { content: "x" })).toBeUndefined()
     expect(calls("shell", null)).toBeUndefined()
+  })
+
+  test("the hook sees what the tool acts on: no field can be given twice, and ~ is the home folder", () => {
+    // The tool drops keys it doesn't know, so an extra `file_path` would only mislead the hook.
+    expect(calls("write", { path: ".env", file_path: "ok.txt", content: "x" })).toBeUndefined()
+    expect(calls("edit", { path: "a", oldString: "a", newString: "secret", new_string: "fine" })).toBeUndefined()
+    expect(calls("read", { path: "~/.ssh/id_rsa" })![0]!.tool_input.file_path).toBe(path.join(home, ".ssh/id_rsa"))
+    expect(calls("patch", { patchText: "*** Begin Patch\n*** Delete File: ~/x\n*** End Patch" })![0]!.tool_input.file_path).toBe(path.join(home, "x"))
+  })
+
+  test("a notebook change is NotebookEdit, a view is Read", () => {
+    expect(calls("notebook", { path: "a.ipynb", action: "replace", cell: "2", source: "x" })).toEqual([
+      { tool_name: "NotebookEdit", tool_input: { notebook_path: at("a.ipynb"), edit_mode: "replace", cell_id: "2", new_source: "x" } },
+    ])
+    expect(calls("notebook", { path: "a.ipynb", action: "view" })).toEqual([{ tool_name: "Read", tool_input: { file_path: at("a.ipynb") } }])
   })
 
   test("a tool Claude Code doesn't have keeps its own name and input", () => {
