@@ -187,8 +187,13 @@ jobs:
       - name: Setup Bun
         uses: ./.github/actions/setup-bun
 
+      # The release channel, as packages/kete-tools/src/release.ts sets it. A pull request's detached
+      # checkout would otherwise build the `local` channel, which turns every unreleased flag on.
       - name: Build the Linux x64 kete
         working-directory: packages/cli
+        env:
+          OPENCODE_CHANNEL: latest
+          OPENCODE_VERSION: 0.0.0-ci.${{ github.run_number }}
         run: bun run build --target=kete-linux-x64 --skip-web-ui
 
       - name: Build the job image (entrypoint with -tags kete_testdriver; never published)
