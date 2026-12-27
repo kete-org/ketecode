@@ -21,7 +21,7 @@ verified-at: 638fdfbe80
   App token (`actions/create-github-app-token`, `KETE_DIST_APP_CLIENT_ID` var +
   `KETE_DIST_APP_PRIVATE_KEY` secret, repos `kete-releases`,`homebrew-tap`, contents: write) →
   `kete-org/kete-releases` release (draft → published), stable only: releases README + `homebrew-tap`
-  `Formula/kete.rb`; then npm with `NPM_TOKEN`, platform packages first, `--tag next` for
+  `Formula/kete.rb`; then npm by trusted publishing (`NPM_TOKEN` optional fallback), platform packages first, `--tag next` for
   pre-releases, `--provenance` only if the repo is public). Full runbook `docs/release.md`.
 - **Why doesn't a release publish the VS Code extension any more?** User decision 2026-10-04 (ADR
   0009 §6): `publish` lost the Marketplace/Open VSX steps and its `registries` environment;
@@ -258,7 +258,7 @@ Open VSX only through `kete-extension-publish.yml`.
 - GitHub Actions environments, each gated to `kete-v*` tags (`docs/release.md` "One-time setup"):
   `registries` (AZURE_CLIENT_ID/AZURE_TENANT_ID variables for Entra ID, OVSX_PAT; only `kete-extension-publish.yml`), `release-signing`
   (KETE_UPDATE_SIGNING_KEY; only `sign`), `distribution` (KETE_DIST_APP_CLIENT_ID variable,
-  KETE_DIST_APP_PRIVATE_KEY, NPM_TOKEN; only `distribute`); repository variable
+  KETE_DIST_APP_PRIVATE_KEY, optional NPM_TOKEN; only `distribute`); repository variable
   `KETE_PUBLIC_DISTRIBUTION`.
 - `KeteAccount` (`@opencode/util/kete/account`) in `role-check.ts` when `--kete-account` is passed,
   to source model credentials from the signed-in Kete gateway.

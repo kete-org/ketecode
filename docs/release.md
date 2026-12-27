@@ -95,10 +95,15 @@ Everything below is created by a maintainer; no workflow creates repositories, s
    private key generated on the app's page). The `distribute` job mints a one-hour installation token
    scoped to those two repositories (`actions/create-github-app-token`). A fine-grained PAT with the
    same scope would also work but is tied to a person; the workflow expects the app.
-3. **npm**: create the npm organization **`ketecode`** (the `@ketecode` scope), and an npm
-   **granular access token** with read and write on the `@ketecode` scope (packages
-   `@ketecode/cli`, `@ketecode/cli-*` and `@ketecode/sdk`), 2FA "bypass for automation" as npm requires for CI. Add it to
-   `distribution` as **`NPM_TOKEN`**. Note its expiry. npm provenance is added automatically once
+3. **npm**: create the npm organization **`ketecode`** (the `@ketecode` scope). On npmjs.com, give
+   **each** package (`@ketecode/cli`, every `@ketecode/cli-*`, `@ketecode/sdk`) a **trusted
+   publisher** in its settings: GitHub Actions, organization `kete-org`, repository `ketecode`,
+   workflow `kete-release.yml`, environment `distribution`, and allow direct publishing with
+   `npm publish` (new entries allow only `npm stage publish` by default). No token is stored.
+   `NPM_TOKEN` in `distribution` is an optional fallback for a package without a trusted publisher:
+   a granular token with read and write (publish and stage) on the scope and 2FA bypass. npm stops
+   letting such tokens publish directly in January 2027. After that, publish a new package's first
+   version by hand, then add its trusted publisher. npm provenance is added automatically once
    `kete-org/ketecode` is public (npm refuses provenance from a private repository).
 4. **Update signing key** (what `kete upgrade` verifies; ADR 0009). On a trusted machine:
 
@@ -314,7 +319,7 @@ publishing.
    `https://github.com/kete-org/ketecode/.github/workflows/kete-release.yml@refs/tags/<tag>`, issuer
    `https://token.actions.githubusercontent.com`).
 8. **distribute** (tags only, public distribution on, after **publish** and **sign**; environment
-   `distribution`; `contents: read`, `id-token: write` for npm provenance): runs `distribute verify`
+   `distribution`; `contents: read`, `id-token: write` for npm trusted publishing and provenance): runs `distribute verify`
    (exactly what `kete upgrade` checks, against the pinned keys) and `cosign verify-blob`; generates
    the notes, the formula and the npm packages with no credentials; then, with a GitHub App token
    scoped to `kete-releases` and `homebrew-tap`: creates the `kete-releases` release as a draft with

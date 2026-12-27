@@ -62,7 +62,7 @@
 #              kete-org/kete-releases, its README, the Homebrew formula on kete-org/homebrew-tap
 #              (stable only) and the npm packages (@ketecode/cli + platform packages; pre-releases
 #              under the npm tag "next"). Environment distribution: a GitHub App installation token
-#              scoped to those two repositories (contents: write) and NPM_TOKEN
+#              scoped to those two repositories (contents: write); npm by trusted publishing (NPM_TOKEN optional)
 #
 # The VS Code extension is NOT published here: publishing to the Marketplace and Open VSX is an
 # explicit, separate step (kete-extension-publish.yml, dispatched on a released stable tag). The same
@@ -1239,8 +1239,8 @@ jobs:
     environment: distribution
     permissions:
       contents: read
-      # npm provenance (only once the source repository is public: npm refuses provenance from a
-      # private repository).
+      # npm trusted publishing, and npm provenance (only once the source repository is public: npm
+      # refuses provenance from a private repository).
       id-token: write
     steps:
       - name: Checkout repository
@@ -1366,11 +1366,14 @@ jobs:
           PRIVATE: ${{ github.event.repository.private }}
         run: |
           set -euo pipefail
-          [ -n "$NPM_TOKEN" ] || { echo "::error::NPM_TOKEN is not set in the distribution environment"; exit 1; }
-          export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
-          # npm expands ${NPM_TOKEN} itself: the token is never written to disk or a command line.
-          # shellcheck disable=SC2016
-          printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$NPM_CONFIG_USERCONFIG"
+          # npm signs in as this workflow (trusted publishing, id-token: write) and falls back to
+          # NPM_TOKEN, if set, for a package without a trusted publisher.
+          if [ -n "$NPM_TOKEN" ]; then
+            export NPM_CONFIG_USERCONFIG="$RUNNER_TEMP/npmrc"
+            # npm expands ${NPM_TOKEN} itself: the token is never written to disk or a command line.
+            # shellcheck disable=SC2016
+            printf '//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n' > "$NPM_CONFIG_USERCONFIG"
+          fi
           version="${TAG#kete-v}"
           flags=(--access public --tag "$([[ "$version" == *-* ]] && echo next || echo latest)")
           if [ "$PRIVATE" = false ]; then flags+=(--provenance); else echo "::notice::npm provenance is off while the source repository is private"; fi
