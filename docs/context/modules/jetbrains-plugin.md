@@ -185,7 +185,7 @@ imports and is unit-tested (JUnit 5, `src/test/kotlin/.../core/`).
 - Package: `./gradlew buildPlugin test`; verifier: `./gradlew verifyPlugin -PverifyIde=<code>:<version>`.
 - CI: `kete-jetbrains.yml` (path-filtered, includes `packages/kete-vscode/src/chat.ts`) — build, tests,
   zip check, web UI IDE-host tests, verifier: pull requests only IC 2024.3.7; pushes to main and
-  workflow_dispatch the full matrix (IC 2024.3.7, IC 2025.2.6, IU/PY/WS/GO 2026.2.3).
+  workflow_dispatch the full matrix (IC 2024.3.7, IC 2025.2.6, IU 2026.2.3, PY/WS/GO 2026.3.2).
 - Web UI side: `bun test --conditions=solid --preload ./happydom.ts ./src/kete` in `packages/app`
   (`ide-host.test.ts`: detection, queued transport, JetBrains theme mapping, validators).
 - Real IDE: the manual smoke checklist in `packages/kete-jetbrains/README.md`.
@@ -202,6 +202,9 @@ imports and is unit-tested (JUnit 5, `src/test/kotlin/.../core/`).
 
 ## Gotchas
 
+- Since 2026.2 the JCEF classes come from the bundled plugin `com.intellij.modules.jcef`; without the optional
+  `<depends>` in `plugin.xml` the chat fails with `NoClassDefFoundError`, and the Plugin Verifier still says
+  "Compatible". `PluginDescriptorTest` guards it. `messagePanel` stays outside `ChatPanel`, whose class needs JCEF.
 - The tests' JVM method names can't contain `;`, `.`, `:`, `/`, `<`, `>`, `[`, `]` (Kotlin backtick names).
 - The plugin uses the IDE's Kotlin standard library (`kotlin.stdlib.default.dependency=false`), so
   `apiVersion`/`languageVersion` stay at 2.0 (the stdlib shipped by 2024.3).

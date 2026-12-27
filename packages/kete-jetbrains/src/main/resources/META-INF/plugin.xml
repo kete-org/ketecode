@@ -6,6 +6,9 @@
     <vendor>Kete Code</vendor>
 
     <depends>com.intellij.modules.platform</depends>
+    <!-- The chat's browser. Since 2026.2 its classes come from this bundled plugin, only when declared. Optional,
+         because IDEs before 2025.3.1 don't know the id and have the classes in the platform. -->
+    <depends optional="true" config-file="kete-jcef.xml">com.intellij.modules.jcef</depends>
     <!-- "Open in Terminal" (KeteTerminal.kt) works only with the IDE's Terminal plugin. -->
     <depends optional="true" config-file="kete-terminal.xml">org.jetbrains.plugins.terminal</depends>
 
