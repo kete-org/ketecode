@@ -13,6 +13,7 @@ import { Integration } from "../integration.js"
 import { AgentNotFoundError, StepFailedError } from "./error.js"
 import { ModelResolver } from "../model-resolver.js"
 import { ModelRetry } from "../model-retry.js"
+import { KeteTls } from "../kete/tls.js" // kete_change
 import { Workspace } from "../workspace.js"
 import { SessionRunnerModel } from "./runner/model.js"
 
@@ -47,6 +48,10 @@ export function toSessionError(cause: unknown): SessionError.Error {
       return providerError("provider.chatgpt-limit", cause.reason)
     if (cause.reason.body?.includes("subscription_sharing_workplace_individual_usage_limit_exceeded"))
       return providerError("provider.chatgpt-workspace-limit", cause.reason)
+    // kete_change start: say how to trust a company proxy's certificate
+    const untrusted = KeteTls.untrusted(cause)
+    if (untrusted !== undefined) return { ...providerError("provider.transport", cause.reason), message: untrusted }
+    // kete_change end
     switch (cause.reason._tag) {
       case "RateLimit":
         return providerError("provider.rate-limit", cause.reason)
