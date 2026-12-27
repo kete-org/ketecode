@@ -396,8 +396,8 @@ describe("Config", () => {
   )
 
   test("resolves the system configuration directory per platform", () => {
-    expect(ConfigDiscovery.systemDirectory("darwin")).toBe(AbsolutePath.make("/Library/Application Support/kete"))
-    expect(ConfigDiscovery.systemDirectory("linux")).toBe(AbsolutePath.make("/etc/kete")) // kete_change: and the line above
+    expect(ConfigDiscovery.systemDirectory("darwin")).toBe(AbsolutePath.make("/Library/Application Support/kete")) // kete_change
+    expect(ConfigDiscovery.systemDirectory("linux")).toBe(AbsolutePath.make("/etc/kete")) // kete_change
   })
 
   it.effect("resolves the Windows system directory from the Windows directory, never the environment", () =>
