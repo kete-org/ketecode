@@ -2086,3 +2086,12 @@ and it showed `kete/local-models.ts` copying every model on each rebuild (it rea
 **Sync checklist:** a new way to start a program or read a file (environment, daemon, automation, plugin SDK) needs a row in
 `core/test/kete/job-{fs,spawn}-sites.test.ts` and, for commands, `kete/shell-guard.ts`; compare new `experimental` flags with
 `EXPERIMENTAL_GUARDED` in `util/src/kete/folder-trust.ts`.
+
+## Untrusted TLS certificates (feature/proxy-ca)
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `core/src/model-retry.ts` | `policy` doesn't retry what `KeteTls.untrusted` recognises | the retry decision has no hook |
+| `core/src/session/to-session-error.ts` | The same failures get a message naming `NODE_EXTRA_CA_CERTS` | error text is built here |
+
+Tests: `core/test/kete/tls.test.ts`, `cli/test/kete/proxy.test.ts` (a real `kete run` behind a proxy).

@@ -2,6 +2,7 @@ export * as ModelRetry from "./model-retry.js"
 
 import { AIError } from "@opencode/ai/effect"
 import { Clock, Duration, Effect, Pull, Schedule } from "effect"
+import { KeteTls } from "./kete/tls.js" // kete_change
 
 interface Input {
   readonly cause: AIError
@@ -83,7 +84,7 @@ export const policy = Effect.gen(function* () {
       return {
         attempt,
         delay: Math.ceil(Duration.toMillis(duration)),
-        retry: input.retry && timeouts <= MAX_TIMEOUT_RETRIES,
+        retry: input.retry && timeouts <= MAX_TIMEOUT_RETRIES && KeteTls.untrusted(input.cause) === undefined, // kete_change: an untrusted certificate stays untrusted
       }
     })
 })

@@ -13,6 +13,8 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 - **Jupyter notebooks:** the agent views a notebook as numbered cells and replaces, inserts or deletes one cell at
   a time, without touching the rest of the file. It asks for the same approvals as any other read or edit, and it
   doesn't run cells: a changed code cell's old outputs are cleared.
+- **Behind a company proxy:** a certificate Kete Code doesn't trust now fails at once and says how to add your
+  company's CA, instead of retrying. `docs/network.md` lists the proxy and certificate settings.
 
 ## 0.3.0
 
