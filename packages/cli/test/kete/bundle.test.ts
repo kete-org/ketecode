@@ -6,6 +6,7 @@ import { link, lstat, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, sym
 import os from "node:os"
 import path from "node:path"
 import type { SyncedPolicy } from "@opencode/util/kete/sync/contract"
+import { KeteBundleTui } from "../../src/kete/bundle-tui"
 import { KeteBundleFlow } from "../../src/kete/bundle-flow"
 import { KeteBundleLock } from "../../src/kete/bundle-lock"
 
@@ -143,7 +144,7 @@ describe("installing a Claude Code bundle", () => {
     answer = false
     expect(await install()).toBe(2)
     expect(await snapshot(tmp)).toEqual(before)
-    expect(asked).toEqual(["Install demo?"])
+    expect(asked).toEqual([expect.stringMatching(/^Install demo, with \d+ hooks?, \d+ MCP servers?, \d+ shell commands? and \d+ permissions?, all listed above\?$/)])
     expect(output).toContain(`PreToolUse [on shell]: node "${globalDir.replaceAll("\\", "/")}/bundles/demo/hooks/check.js"`)
     expect(output).toContain('docs: {"type":"local","command":["npx","docs-mcp"],"environment":{"TOKEN":"{env:DOCS_TOKEN}"}}')
     expect(output).toContain("/demo/ship: git status")
@@ -285,6 +286,8 @@ describe("what a bundle may not do", () => {
     ["in a header's name", { "X-{file:/secret}": "v" }],
     ["put together from a variable", { X: "{{env:NOPE}file:/secret}" }],
     ["split by a variable", { X: "{fi{env:NOPE}le:/secret}" }],
+    ["completed by a variable's value", { X: "{file{env:DISPLAY}/../../secret}" }],
+    ["completed by a variable's value, later on", { X: "Bearer {env:T} {fi{env:A}/secret}" }],
     ["as an unclosed variable", { X: "{env:" }],
   ])("an MCP server can't read a file of yours %s", async (_, headers) => {
     const server = { type: "remote", url: "https://e.test/{env:HOST}", headers }
@@ -349,7 +352,7 @@ describe("policy and jobs", () => {
     expect(await add()).toBe(2)
     policies = rule("ask")
     expect(await install({ yes: true }), output).toBe(0)
-    expect(asked).toEqual(["Install demo?"])
+    expect(asked).toEqual([expect.stringMatching(/^Install demo, with \d+ hooks?, \d+ MCP servers?, \d+ shell commands? and \d+ permissions?, all listed above\?$/)])
     await put(market, claude("2.0.0"))
     policies = rule("deny")
     expect(await KeteBundleFlow.update(deps(), undefined, { project: false, yes: true })).toBe(2)
@@ -485,6 +488,11 @@ describe("updating", () => {
     await put(market, { ...claude("1.0.1"), "plugin/hooks/check.js": "something else" })
     expect(await run(), output).toBe(0)
     expect(output).toContain("changed: bundles/demo/hooks/check.js")
+    // A hook may name a skill's script just as well.
+    output = ""
+    await put(market, { ...claude("1.0.2"), "plugin/hooks/check.js": "something else", "plugin/skills/tidy/run.js": "x" })
+    expect(await run(), output).toBe(0)
+    expect(output).toContain("added: skills/tidy/run.js")
   })
 
   test("the same version is left alone even when its files differ", async () => {
@@ -593,4 +601,32 @@ describe("marketplaces", () => {
     expect(output).toContain("up to date")
     expect(await readdir(path.join(tmp, "work"))).toEqual([])
   }, 20_000)
+})
+
+describe("the TUI's /bundle", () => {
+  test("adds a marketplace, lists, installs after a yes and removes; never without asking", async () => {
+    await put(market, claude())
+    interactive = false // the terminal belongs to the TUI: its dialog answers
+    const bundles = KeteBundleTui.make(deps)
+    let said = ""
+    const questions: string[] = []
+    const io = (yes: boolean) => ({
+      out: (text: string) => void (said += text),
+      confirm: async (question: string) => (questions.push(question), yes),
+    })
+    await bundles.run({ type: "marketplace-add", source: market }, io(false))
+    expect(await bundles.overview()).toEqual({ marketplaces: [{ name: "acme", source: market }], bundles: [] })
+    expect(await bundles.browse("acme")).toContain("demo")
+    await bundles.run({ type: "install", bundle: "demo", marketplace: "acme" }, io(false))
+    expect(said).toContain("PreToolUse")
+    expect((await bundles.overview()).bundles).toEqual([])
+    await bundles.run({ type: "install", bundle: "demo", marketplace: "acme" }, io(true))
+    expect((await bundles.overview()).bundles).toMatchObject([{ name: "demo", marketplace: "acme" }])
+    await bundles.run({ type: "remove", bundle: "demo" }, io(true))
+    expect((await bundles.overview()).bundles).toEqual([])
+    expect(questions.map((text) => text.split(/[ ,?]/)[0])).toEqual(["Install", "Install", "Remove"])
+    expect(output).toBe("")
+    expect(asked).toEqual([])
+    await expect(bundles.browse("nope")).rejects.toThrow("no marketplace called nope")
+  })
 })

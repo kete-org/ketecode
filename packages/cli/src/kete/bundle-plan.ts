@@ -53,11 +53,13 @@ const ROOT = /\$\{(?:KETE|CLAUDE)_PLUGIN_ROOT\}|\$(?:KETE|CLAUDE)_PLUGIN_ROOT\b/
 /**
  * Text Kete Code replaces when it loads a config file: `{env:NAME}` first, then `{file:path}` in the result. A
  * bundle must not read the person's files with it, so neither may be left once whole `{env:NAME}`s are taken out,
- * which is also what a variable that isn't set does (`{{env:NONE}file:…}` becomes `{file:…}`).
+ * which is also what a variable that isn't set does (`{{env:NONE}file:…}` becomes `{file:…}`), and no variable
+ * may stand where its value could finish one (`{file{env:DISPLAY}/…}`, with DISPLAY=:0).
  */
 const SUBSTITUTION = /\{(file|env):/
 const VARIABLE = /\{env:[A-Za-z_]\w*\}/g
-const readsFiles = (text: string) => SUBSTITUTION.test(text.replace(VARIABLE, "\0")) || SUBSTITUTION.test(text.replace(VARIABLE, ""))
+const UNFINISHED = /\{(?:f(?:i(?:l(?:e:?)?)?)?)?\{env:/
+const readsFiles = (text: string) => UNFINISHED.test(text) || SUBSTITUTION.test(text.replace(VARIABLE, "\0")) || SUBSTITUTION.test(text.replace(VARIABLE, ""))
 /** Shell that appears only when arguments are filled in (core removes the ones not given): the approval couldn't show it. */
 const HIDDEN_SHELL = /!(?:\$(?:ARGUMENTS|[1-9]\d*))+`/
 /** Characters that end or change a double-quoted shell word; the folder is put inside one. */

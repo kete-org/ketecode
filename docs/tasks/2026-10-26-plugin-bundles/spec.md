@@ -84,7 +84,7 @@ updated and removable as one unit. The first bundle it must install end to end i
 - [x] AC8: `--project` installs into `./.kete`, changes the folder-trust fingerprint, and the project's hooks
   and MCP servers stay held back until the folder is trusted. (They are ordinary project config, so the existing
   folder-trust tests cover the holding back; here only what is written and where is tested.)
-- [ ] AC9 (next pull request): The TUI `/plugin` lists a marketplace's plugins, shows the same approval, and installs and removes
+- [x] AC9: The TUI `/bundle` lists a marketplace's plugins, shows the same approval, and installs and removes
   (TUI test with a fixture marketplace).
 - [x] AC10: Unsupported components and events are reported as skipped, never silently dropped.
 - [x] AC13: No bundle file is written under `<scope>/plugin(s)/`, and an installed bundle loads no code plugin

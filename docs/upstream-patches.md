@@ -1380,6 +1380,9 @@ bundles into the folders and config keys upstream already reads. `kete plugin` s
 | File | Change | Why no seam |
 | --- | --- | --- |
 | `cli/src/index.ts` | `bundle` handlers → `kete/bundle.ts` (one marked block) | the handler map is the only place a command's handler is registered |
+| `cli/src/commands/handlers/default.ts` | Passes `app.bundles` (`kete/bundle-tui.ts`) to the TUI unless `--server` is used | the TUI can't import the CLI |
+| `tui/src/context/runtime.tsx` | `TuiApp.bundles` | what the CLI hands the TUI is typed here |
+| `tui/src/plugin/builtins.ts` | Import; `KeteBundles` in `builtins` | builtin plugin registration list |
 
 **Sync checklist:** `bundle-plan.ts` writes agent and command files for `config/plugin/agent.ts` and `command.ts`: if
 their front-matter keys, name-from-path rule or `` !`…` `` pattern change upstream, check it still loads.

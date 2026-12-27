@@ -6,7 +6,7 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
-- **Plugin bundles:** `kete bundle` installs skills, agents, commands, hooks and MCP servers together from a marketplace
+- **Plugin bundles:** `kete bundle`, or `/bundle` in the terminal UI, installs skills, agents, commands, hooks and MCP servers together from a marketplace
   repository, including ones made for Claude Code, and updates or removes them as a unit. It shows every command a
   bundle would run and asks first. See `docs/bundles.md`.
 - **Hooks written for Claude Code** work with `"format": "claude"`. See `docs/hooks.md`.

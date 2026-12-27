@@ -12,6 +12,8 @@ kete bundle update                                 # all of them, or name one
 kete bundle remove kete-loom
 ```
 
+`/bundle` in the terminal UI does the same for you (not for a project), with the same approval.
+
 Bundles are not `kete plugin`: that manages code plugins (npm or git packages that run inside Kete Code).
 
 ## Before you install

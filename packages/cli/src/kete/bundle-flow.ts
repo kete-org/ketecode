@@ -344,9 +344,9 @@ function describe(deps: Deps, plan: KeteBundlePlan.Plan, label: string, changes?
   if (plan.skipped.length > MAX_LEFT_OUT) line(`    and ${plan.skipped.length - MAX_LEFT_OUT} more`)
   if (changes) {
     line(`  Files: ${changes.added.length} added, ${changes.changed.length} changed, ${changes.removed.length} removed`)
-    // By name where a hook or server may run them: the command line stays the same when its script changes.
+    // By name: a hook's command line stays the same when the script it runs changes.
     for (const kind of ["added", "changed"] as const)
-      for (const file of changes[kind]) if (file.startsWith("bundles/")) line(`    ${kind}: ${show(file)}`)
+      for (const file of changes[kind]) line(`    ${kind}: ${show(file)}`)
   }
   if (plan.hooks.length > 0) line("  Hooks, which run on their own:")
   for (const { event, hook } of plan.hooks) {
@@ -361,6 +361,12 @@ function describe(deps: Deps, plan: KeteBundlePlan.Plan, label: string, changes?
   for (const item of plan.shell) line(`    /${show(item.command)}: ${show(item.line)}`)
   if (plan.grants.length > 0) line("  What its agents and commands set (these permissions come after yours):")
   for (const grant of plan.grants) line(`    ${show(grant)}`)
+}
+
+/** In the question itself, so no amount of text above it can hide how much would run. */
+const adds = (plan: KeteBundlePlan.Plan) => {
+  const count = (value: number, what: string) => `${value} ${what}${value === 1 ? "" : "s"}`
+  return `${count(plan.hooks.length, "hook")}, ${count(Object.keys(plan.mcp).length, "MCP server")}, ${count(plan.shell.length, "shell command")} and ${count(plan.grants.length, "permission")}, all listed above`
 }
 
 // ---- writing and removing ----
@@ -474,7 +480,7 @@ export function install(deps: Deps, spec: string, options: Options & { readonly 
       if (names.length > 0) deps.out(`  Kept as they are: ${names.join(", ")}\n`)
       if (scope.project && config.value.kete === undefined && plan.hooks.length > 0)
         deps.out(`  This gives ${config.name} its own "kete" settings, which replace your global ones in this project (hooks add up).\n`)
-      await approve(deps, `Install ${name}?`, { yes: options.yes, force: force || found.force })
+      await approve(deps, `Install ${name}, with ${adds(plan)}?`, { yes: options.yes, force: force || found.force })
       // Checked again: the question may stay open a long time.
       await scopeFor(deps, options.project)
       const late = describeClashes(await clashes(deps, scope, plan, await readConfig(scope, config.name)))
@@ -571,7 +577,7 @@ async function updateOne(deps: Deps, name: string, options: Options) {
     describe(deps, plan, `Update ${name} ${show(entry.version ?? entry.commit?.slice(0, 12) ?? "?")} -> ${show(plan.version ?? found.commit?.slice(0, 12) ?? "?")} from ${show(found.from ?? entry.marketplace.source)}`, changes)
     reportKept(deps, edited, "You edited these, so they stay as they are")
     reportKept(deps, describeClashes(taken), "Not installed, since the names are taken")
-    await approve(deps, `Update ${name}?`, { yes: options.yes, force: force || found.force })
+    await approve(deps, `Update ${name}, with ${adds(plan)}?`, { yes: options.yes, force: force || found.force })
     await scopeFor(deps, options.project)
     // Entries both versions have are left alone, so one the person removed or changed stays that way.
     const both = (hook: KeteBundleLock.AddedHook, other: KeteBundleLock.Entry) => other.hooks.some((item) => same(item, hook))
@@ -614,6 +620,32 @@ export function marketplaceAdd(deps: Deps, input: { readonly source: string; rea
       for (const plugin of plugins) deps.out(`  ${show(plugin)}@${name}\n`)
     })
   })
+}
+
+/** What is added and installed for the person, for the TUI's list. Names are safe to show. */
+export async function overview(deps: Deps) {
+  const { marketplaces, bundles } = await readLock(await scopeFor(deps, false))
+  return {
+    marketplaces: Object.entries(marketplaces).map(([name, entry]) => ({ name: show(name), source: show(entry.source) })),
+    bundles: Object.entries(bundles).map(([name, entry]) => ({
+      name: show(name),
+      marketplace: show(entry.marketplace.name),
+      ...(entry.version === undefined ? {} : { version: show(entry.version) }),
+    })),
+  }
+}
+
+/** The names of the bundles an added marketplace has now that can be installed. */
+export async function browse(deps: Deps, name: string) {
+  notInJobs(deps)
+  const { marketplaces } = await readLock(await scopeFor(deps, false))
+  if (!Object.hasOwn(marketplaces, name)) refuse(`no marketplace called ${show(name)}`)
+  const entry = marketplaces[name]!
+  const source = await sourceOf(entry)
+  await policyGate(deps, source, "bundle.install", "bundles")
+  return withWorkspace(deps, async (workspace) =>
+    pluginNames(await readMarketplace((await open(deps, workspace, source, entry.ref)).folder)).filter(KeteSkillSource.validName),
+  )
 }
 
 export function marketplaceList(deps: Deps) {
