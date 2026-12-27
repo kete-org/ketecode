@@ -1941,6 +1941,7 @@ message (fail closed). Windows keeps the identity check only. Tests inject the p
 | `core/src/environment/local.ts` | Import; marked blocks in `read`, `write`, `list` and `remove` delegating registered paths | `Files` takes a bare path, so a hook would reopen by path (the bug) |
 | `core/src/formatter.ts` | Import; one line at the top of `Formatter.file` returning `false` unless `KeteVerifiedOpen.formattable(filepath)` | the formatter runs by path and has no hook before it |
 | `core/src/tool/plugin/read.ts`, `write.ts`, `edit.ts`, `patch.ts` | Import; `KeteVerifiedOpen.scoped` as the last pipe of `execute` | each call needs its own registry and the clear error |
+| `core/src/tool/plugin/patch.ts` (`patchFile`), `core/test/tool-patch.test.ts` | The permission request's `files` keep the shared indentation that `trimDiff` removes; the result's don't | the editors apply the patch to the file to show the edit before it is made |
 
 **Sync checklist:** if upstream changes `Files.read/write/list/remove` in `local.ts` or adds another byte path for
 the file tools (any new `Files` method the tools call, or another process that touches a checked path), route it

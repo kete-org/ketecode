@@ -33,6 +33,8 @@ folder).
   files (`.env`, keys, `.npmrc`, `.netrc`) and anything the IDE excludes or ignores are never shared
   automatically. **Add to Kete Code** (`Alt+K`, editor, editor tab and project-view context menus) adds
   the selection, or the file, explicitly.
+- **Review before an edit is made:** when Kete Code asks before changing files, the change opens in the IDE's diff
+  viewer with **Approve Edit** and **Reject Edit** in its toolbar (Settings → Tools → Kete Code turns this off).
 - **Review:** **Tools → Kete Code → Review Changes** opens the last turn's changes in the IDE's diff
   viewer (the "before" side rebuilt from the runtime's unified diff; the right side is the editable
   file). **Revert File…** puts a file back as it was before the turn, after a confirmation. Opening a

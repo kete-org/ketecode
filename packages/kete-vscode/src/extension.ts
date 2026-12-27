@@ -26,6 +26,7 @@ import {
   DiagnosticSeverity,
   languages,
   EventEmitter,
+  TabInputTextDiff,
   ProgressLocation,
   ThemeIcon,
   TreeItem,
@@ -52,6 +53,7 @@ import { editorContext, same, type EditorContext } from "./editor-context"
 import { dismissCliHint, dismissNotice, loadPanelState } from "./panel"
 import { basic, empty, EventStream, reduce, type Attention } from "./events"
 import { registerMcpView } from "./mcp-view"
+import { proposal, sides, type Proposal } from "./proposal"
 import { before as beforeContent } from "./review"
 import { authorized, handle as handleMcp, SERVER_NAME, type Diagnostic } from "./editor-tools"
 import { ago, isSessionID, parseSessions, sessionFromLink, sessionLink, type SessionItem } from "./sessions"
@@ -95,6 +97,9 @@ type State = {
   serverMode: "default" | "ask" // from kete.chat.askBeforeEdits
   readonly before: Map<string, string>
   review: Array<{ file: string; status: string; left: string; right: string }>
+  /** Edits waiting for approval, by request id, and the one shown as a diff. */
+  readonly proposals: Map<string, Proposal>
+  proposed: { id: string; title: string; opened: number; keys: string[] } | undefined
   /** The session list view, refreshed (debounced) when sessions change. */
   readonly sessions: EventEmitter<void>
   sessionsTimer: ReturnType<typeof setTimeout> | undefined
@@ -135,6 +140,8 @@ export function activate(context: ExtensionContext) {
     serverMode: "default",
     before: new Map(),
     review: [],
+    proposals: new Map(),
+    proposed: undefined,
     sessions: new EventEmitter<void>(),
     sessionsTimer: undefined,
     editorTools: undefined,
@@ -244,9 +251,14 @@ export function activate(context: ExtensionContext) {
     commands.registerCommand("kete.statusMenu", () => statusMenu(state)),
     commands.registerCommand("kete.sendSelection", () => sendContext(state, true)),
     commands.registerCommand("kete.sendFile", () => sendContext(state, false)),
-    workspace.registerTextDocumentContentProvider(BEFORE, {
-      provideTextDocumentContent: (uri) => state.before.get(uri.toString()) ?? "",
-    }),
+    ...[BEFORE, PROPOSED].map((scheme) =>
+      workspace.registerTextDocumentContentProvider(scheme, {
+        provideTextDocumentContent: (uri) => state.before.get(uri.toString()) ?? "",
+      }),
+    ),
+    commands.registerCommand("kete.showProposedEdit", () => showProposed(state)),
+    commands.registerCommand("kete.approveEdit", () => answerProposed(state, "once")),
+    commands.registerCommand("kete.rejectEdit", () => answerProposed(state, "reject")),
     commands.registerCommand("kete.reviewChanges", () => reviewChanges(state).then(() => undefined)),
     commands.registerCommand("kete.revertFile", () => revertFile(state)),
     commands.registerCommand("kete.focusChat", () => commands.executeCommand("kete.chat.focus")),
@@ -506,7 +518,11 @@ function startEvents(state: State) {
       const pending = new Map<string, string>()
       for (const item of list)
         if (typeof item === "object" && item !== null && "id" in item && "sessionID" in item)
-          if (typeof item.id === "string" && typeof item.sessionID === "string") pending.set(item.id, item.sessionID)
+          if (typeof item.id === "string" && typeof item.sessionID === "string") {
+            pending.set(item.id, item.sessionID)
+            const edit = proposal(item)
+            if (edit) state.proposals.set(edit.id, edit)
+          }
       state.attention = { ...state.attention, pending }
       renderAttention(state)
     },
@@ -518,6 +534,8 @@ function startEvents(state: State) {
       // The list shows which sessions are working or waiting, so it follows those changes too.
       if (SESSION_EVENTS.has(event.type) || next.state !== state.attention) refreshSessions(state)
       state.attention = next.state
+      const edit = event.type === "permission.asked" ? proposal(event.data) : undefined
+      if (edit) state.proposals.set(edit.id, edit)
       renderAttention(state)
       if (next.change) void notify(state, next.change)
     },
@@ -533,6 +551,7 @@ function stopEvents(state: State) {
 }
 
 function renderAttention(state: State) {
+  syncProposed(state)
   const waiting = state.attention.pending.size
   for (const surface of state.surfaces.values())
     if ("badge" in surface)
@@ -720,6 +739,116 @@ async function reviewChanges(state: State, only?: string, session = activeSessio
   }
   await commands.executeCommand("vscode.changes", `${Brand.displayName}: changes in the last turn`, entries)
   return true
+}
+
+// ---------------------------------------------------------------------------------------------------
+// Edits waiting for approval, as diffs. The chat's own prompt stays: answering in either place closes both.
+
+const PROPOSED = "kete-proposed"
+
+/** Drops answered edits and closes their diff, then opens the next waiting one. */
+function syncProposed(state: State) {
+  for (const id of state.proposals.keys()) if (!state.attention.pending.has(id)) state.proposals.delete(id)
+  if (state.proposed && !state.proposals.has(state.proposed.id)) {
+    const answered = state.proposed
+    state.proposed = undefined
+    void closeProposed(state, answered)
+  }
+  void commands.executeCommand("setContext", "kete.proposing", state.proposals.size > 0)
+  if (state.proposed || state.proposals.size === 0) return
+  if (!workspace.getConfiguration("kete").get<boolean>("chat.openProposedEdits", true)) return
+  void showProposed(state).catch((error: unknown) => {
+    state.output.warn(`can't show the proposed edit: ${error instanceof Error ? error.message : String(error)}`)
+  })
+}
+
+/** Opens the waiting edit: the file now on the left, the file as the edit would leave it on the right. */
+async function showProposed(state: State) {
+  const edit = (state.proposed && state.proposals.get(state.proposed.id)) ?? state.proposals.values().next().value
+  if (!edit) {
+    window.showInformationMessage(`No edit is waiting for your approval in ${Brand.displayName}.`)
+    return
+  }
+  const shown: NonNullable<State["proposed"]> = { id: edit.id, title: "", opened: Infinity, keys: [] }
+  state.proposed = shown
+  const folder = workspace.workspaceFolders?.[0]
+  const entries = await Promise.all(
+    edit.files.map(async ({ file, patch }, index): Promise<{ uri: Uri; left: Uri; right: Uri; partial: boolean }> => {
+      const target = folder && insideWorkspace(folder.uri.fsPath, file)
+      const current = target
+        ? await workspace.fs.readFile(Uri.file(target)).then(
+            (bytes) => Buffer.from(bytes).toString("utf8"),
+            () => undefined,
+          )
+        : undefined
+      const content = sides(patch, current)
+      const side = (name: string) => Uri.from({ scheme: PROPOSED, path: `/${file.replace(/^[/\\]+/, "")}`, query: `${edit.id}:${index}:${name}` })
+      const [left, right] = [side("before"), side("after")]
+      state.before.set(left.toString(), content.before)
+      state.before.set(right.toString(), content.after)
+      shown.keys.push(left.toString(), right.toString())
+      return { uri: target ? Uri.file(target) : right, left, right, partial: content.partial }
+    }),
+  )
+  const note = entries.some((entry) => entry.partial) ? ", changed part only" : ""
+  const [first] = entries
+  if (entries.length === 1 && first) {
+    shown.title = `${path.basename(edit.files[0]!.file)} (proposed by ${Brand.displayName}${note})`
+    // Beside the chat when the chat is the editor in front, so the diff doesn't cover it.
+    const covers = Array.from(state.surfaces.values()).some((surface) => "viewColumn" in surface && surface.active)
+    await commands.executeCommand("vscode.diff", first.left, first.right, shown.title, {
+      preview: true,
+      preserveFocus: true,
+      viewColumn: covers ? ViewColumn.Beside : ViewColumn.Active,
+    })
+  } else {
+    shown.title = `Proposed by ${Brand.displayName}${note}`
+    await commands.executeCommand("vscode.changes", shown.title, entries.map((entry) => [entry.uri, entry.left, entry.right]))
+  }
+  shown.opened = Date.now()
+  // Answered while it was opening.
+  if (state.proposed !== shown) await closeProposed(state, shown)
+}
+
+function proposedTabs(shown: NonNullable<State["proposed"]>) {
+  return window.tabGroups.all
+    .flatMap((group) => group.tabs)
+    .filter((tab) =>
+      tab.input instanceof TabInputTextDiff
+        ? shown.keys.includes(tab.input.modified.toString())
+        : // The stable API doesn't describe the multi-file diff editor's tabs: only its title is known (the editor adds the number of files).
+          shown.keys.length > 2 && tab.label.startsWith(shown.title),
+    )
+}
+
+async function closeProposed(state: State, shown: NonNullable<State["proposed"]>) {
+  await window.tabGroups.close(proposedTabs(shown), true)
+  // The same edit may have been opened again meanwhile, with the same addresses.
+  if (state.proposed?.id !== shown.id) shown.keys.forEach((key) => state.before.delete(key))
+}
+
+/** Answers the edit whose diff is in front, and only that one. */
+async function answerProposed(state: State, decision: "once" | "reject") {
+  const shown = state.proposed
+  const edit = shown && state.proposals.get(shown.id)
+  const tab = window.tabGroups.activeTabGroup.activeTab
+  // A second click must not answer the next edit, which opens in the same place.
+  if (!shown || !edit || !tab || !proposedTabs(shown).includes(tab) || Date.now() - shown.opened < 500) return
+  const failed = await state.server
+    .connection()
+    .then((connection) =>
+      fetch(`${connection.url}/api/session/${encodeURIComponent(edit.sessionID)}/permission/${encodeURIComponent(edit.id)}/reply`, {
+        method: "POST",
+        headers: { authorization: basic(connection.password), "content-type": "application/json" },
+        body: JSON.stringify({ decision }),
+        signal: AbortSignal.timeout(15_000),
+      }),
+    )
+    .then(
+      (response) => (response.ok ? undefined : response.status === 404 ? "it was already answered" : `HTTP ${response.status}`),
+      (error: unknown) => (error instanceof Error ? error.message : String(error)),
+    )
+  if (failed) window.showErrorMessage(`Couldn't ${decision === "once" ? "approve" : "reject"} the edit: ${failed}.`)
 }
 
 /** Puts the active file back as it was before the turn (after asking). */
