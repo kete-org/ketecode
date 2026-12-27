@@ -1,0 +1,117 @@
+# Kete-owned. Kete Code as a GitHub Actions step (README.md). A thin wrapper: scripts/run.sh hands these
+# inputs to the published step image (packages/kete-harness-plugin) as its PLUGIN_* settings.
+name: Kete Code
+description: Review a pull request, fix a failing build or write release notes with Kete Code, on any model, within a budget.
+author: Kete
+branding:
+  icon: terminal
+  color: purple
+
+inputs:
+  preset:
+    description: "review, fix-build (needs log) or release-notes. Set this, task, or both."
+  task:
+    description: What Kete Code should do; with a preset, extra instructions. Never build it from pull request text.
+  budget:
+    description: The most the run may spend, in USD.
+    required: true
+  timeout:
+    description: "The most the run may take: 30, 30m or 2h."
+    default: 30m
+  log:
+    description: "fix-build: the failed step's log, a path inside the workspace."
+  base:
+    description: "review and release-notes: the ref to compare with (default: the pull request's base, or the latest tag)."
+  allow:
+    description: "Extra permissions, one action:resource per line, such as shell:npm test. Anything else is denied."
+  allow_unsafe:
+    description: "true lets allow name external_directory, webfetch or websearch."
+  agent:
+    description: Agent name.
+  model:
+    description: "provider/model; with model_url, the model id that endpoint serves."
+  anthropic_api_key:
+    description: Anthropic API key (a secret).
+  openai_api_key:
+    description: OpenAI API key (a secret).
+  gemini_api_key:
+    description: Gemini API key (a secret).
+  openrouter_api_key:
+    description: OpenRouter API key (a secret).
+  deepseek_api_key:
+    description: DeepSeek API key (a secret).
+  model_url:
+    description: An OpenAI-compatible endpoint (https, or http on a private network).
+  model_api_key:
+    description: The key for model_url (a secret).
+  kete_api_key:
+    description: A Kete API key (a secret), to use the Kete Model Gateway with gateway_url and base_url.
+  gateway_url:
+    description: The Kete Model Gateway address.
+  base_url:
+    description: Your Kete platform's address.
+  push_branch:
+    description: "A new branch to push the result to, or true for a generated name. Needs contents: write."
+  open_pr:
+    description: "true opens a pull request for the pushed branch. Needs push_branch and pull-requests: write."
+  comment:
+    description: "true posts the result on the pull request and updates that comment on later runs. Needs pull-requests: write."
+  output_dir:
+    description: Workspace folder for summary.md, result.json and audit.jsonl.
+    default: kete-output
+  github_token:
+    description: The token for push_branch, open_pr and comment.
+    default: ${{ github.token }}
+  image:
+    description: The step image, when the action isn't pinned to a release tag (for example a digest or your mirror).
+
+outputs:
+  outcome:
+    description: "completed, or why it stopped (refused, budget, time_limit, push_failed, ...)."
+    value: ${{ steps.kete.outputs.outcome }}
+  summary:
+    description: The final answer on one line, cut to 2000 bytes. Treat it as untrusted text.
+    value: ${{ steps.kete.outputs.summary }}
+  branch:
+    description: The branch pushed, if any.
+    value: ${{ steps.kete.outputs.branch }}
+  pr_url:
+    description: The pull request opened, if any.
+    value: ${{ steps.kete.outputs.pr_url }}
+
+runs:
+  using: composite
+  steps:
+    - id: kete
+      shell: bash
+      run: '"$KETE_ACTION_PATH/scripts/run.sh"'
+      env:
+        KETE_ACTION_PATH: ${{ github.action_path }}
+        KETE_ACTION_REF: ${{ github.action_ref }}
+        KETE_IMAGE: ${{ inputs.image }}
+        KETE_OPEN_PR: ${{ inputs.open_pr }}
+        KETE_COMMENT: ${{ inputs.comment }}
+        KETE_PR_NUMBER: ${{ github.event.pull_request.number }}
+        GH_TOKEN: ${{ inputs.github_token }}
+        PLUGIN_PRESET: ${{ inputs.preset }}
+        PLUGIN_TASK: ${{ inputs.task }}
+        PLUGIN_BUDGET: ${{ inputs.budget }}
+        PLUGIN_TIMEOUT: ${{ inputs.timeout }}
+        PLUGIN_LOG: ${{ inputs.log }}
+        PLUGIN_BASE: ${{ inputs.base }}
+        PLUGIN_ALLOW: ${{ inputs.allow }}
+        PLUGIN_ALLOW_UNSAFE: ${{ inputs.allow_unsafe }}
+        PLUGIN_AGENT: ${{ inputs.agent }}
+        PLUGIN_MODEL: ${{ inputs.model }}
+        PLUGIN_ANTHROPIC_API_KEY: ${{ inputs.anthropic_api_key }}
+        PLUGIN_OPENAI_API_KEY: ${{ inputs.openai_api_key }}
+        PLUGIN_GEMINI_API_KEY: ${{ inputs.gemini_api_key }}
+        PLUGIN_OPENROUTER_API_KEY: ${{ inputs.openrouter_api_key }}
+        PLUGIN_DEEPSEEK_API_KEY: ${{ inputs.deepseek_api_key }}
+        PLUGIN_MODEL_URL: ${{ inputs.model_url }}
+        PLUGIN_MODEL_API_KEY: ${{ inputs.model_api_key }}
+        PLUGIN_KETE_API_KEY: ${{ inputs.kete_api_key }}
+        PLUGIN_GATEWAY_URL: ${{ inputs.gateway_url }}
+        PLUGIN_BASE_URL: ${{ inputs.base_url }}
+        PLUGIN_PUSH_BRANCH: ${{ inputs.push_branch }}
+        PLUGIN_OUTPUT_DIR: ${{ inputs.output_dir }}

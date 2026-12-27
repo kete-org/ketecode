@@ -6,6 +6,9 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **Kete Code in GitHub Actions:** a new action reviews pull requests, fixes failing builds and writes release
+  notes, with a spending limit and any model. It can comment on the pull request or open one with its fix. See
+  `docs/integrations/github-actions.md`.
 - **Marketplace skills from the terminal:** `kete skill add marketplace:<slug>` installs a skill from the
   Kete marketplace after showing its files, scripts and what its publisher says it runs and contacts.
   `--ref 1.2.0` pins a version, and `kete skill list`, `update` and `remove` work on it too. You need to be
