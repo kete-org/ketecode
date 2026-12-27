@@ -6,6 +6,8 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+## 0.4.0
+
 - **`kete usage`** shows your plan, credit balance and cloud hours (`--format json` for scripts), and
   **`kete billing`** opens your organization's billing page.
 - **`kete org list`** shows the organizations you belong to, and **`kete org switch <name>`** signs in to
