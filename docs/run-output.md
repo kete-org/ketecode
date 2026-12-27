@@ -37,3 +37,8 @@ Deltas are for display. The `text` line always holds the whole text, so don't ad
 
 There is no `result` line when the command line itself is wrong (the message goes to stderr) or when the
 process is killed, including by a second Ctrl+C. Treat a missing `result` as a failure.
+
+## From code
+
+The [TypeScript](../packages/kete-sdk/README.md) and [Python](../packages/kete-sdk-python/README.md) SDKs start the
+run, read these lines and stop it for you.

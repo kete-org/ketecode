@@ -1358,7 +1358,7 @@ jobs:
           cp "$RUNNER_TEMP/tap/Formula/kete.rb" "$RUNNER_TEMP/tap-repo/Formula/kete.rb"
           commit "$RUNNER_TEMP/tap-repo" homebrew-tap "kete ${TAG#kete-v}"
 
-      # Platform packages first, the launcher last, so the launcher never points at missing packages.
+      # Platform packages, then the launcher, then the SDK, so none points at missing packages.
       # A version npm already has is skipped (a re-run finishes a partial publish).
       - name: Publish to npm
         env:
@@ -1374,7 +1374,7 @@ jobs:
           version="${TAG#kete-v}"
           flags=(--access public --tag "$([[ "$version" == *-* ]] && echo next || echo latest)")
           if [ "$PRIVATE" = false ]; then flags+=(--provenance); else echo "::notice::npm provenance is off while the source repository is private"; fi
-          for dir in "$RUNNER_TEMP"/npm/cli-* "$RUNNER_TEMP/npm/cli"; do
+          for dir in "$RUNNER_TEMP"/npm/cli-* "$RUNNER_TEMP/npm/cli" "$RUNNER_TEMP/npm/sdk"; do
             name="$(jq -r .name "$dir/package.json")"
             if [ "$(npm view "$name@$version" version 2>/dev/null || true)" = "$version" ]; then
               echo "$name@$version is already published"
