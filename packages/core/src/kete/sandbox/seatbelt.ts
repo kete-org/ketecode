@@ -24,6 +24,7 @@
 
 export * as KeteSeatbelt from "./seatbelt.js"
 
+import { dirname } from "path"
 import { checkPath, type Policy } from "./policy.js"
 
 export const executable = "/usr/bin/sandbox-exec"
@@ -160,6 +161,15 @@ export function profile(policy: Policy): Profile {
         "file-read*",
       ),
     )
+    // The folders above a readable path can be looked at, not listed: Node resolves a script's path folder by folder.
+    const above = new Set(
+      policy.visible.flatMap((value) => {
+        const folders: string[] = []
+        for (let folder = dirname(value); hidden.some((parent) => within(folder, parent)); folder = dirname(folder)) folders.push(folder)
+        return folders
+      }),
+    )
+    lines.push(...[...above].map((value) => `(allow file-read-metadata (literal ${path(value)}))`))
   }
 
   lines.push(

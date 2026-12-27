@@ -211,6 +211,13 @@ describe.skipIf(!probe.available)("sandbox policy, run for real", () => {
     const bundle = await sandboxed(env, `cat "${env.kete}/config/bundles/demo/hook.js"; echo x > "${env.kete}/config/bundles/demo/hook.js"`)
     expect(bundle.out).toContain("BUNDLE-FILE")
     expect(await fs.readFile(path.join(env.kete, "config", "bundles", "demo", "hook.js"), "utf8")).toBe("BUNDLE-FILE")
+    // Node looks at every folder above a script before running it; the folder's contents stay hidden.
+    await fs.writeFile(path.join(env.kete, "config", "bundles", "demo", "run.js"), 'console.log("SCRIPT-RAN")')
+    const script = await sandboxed(env, `"${process.execPath}" "${env.kete}/config/bundles/demo/run.js"; ls -ld "${env.kete}/config" && echo STAT-OK`)
+    expect(script.out).toContain("SCRIPT-RAN")
+    expect(script.out).toContain("STAT-OK")
+    const listing = await sandboxed(env, `ls "${env.kete}/config"; ls -l "${env.kete}/config/kete.jsonc"`)
+    expect(listing.out).not.toContain("-rw")
     const auth = await sandboxed(env, `cat "${env.kete}/data/auth.json"`)
     expect(auth.out).not.toContain("DATA-SECRET")
     const output = await sandboxed(env, `cat "${env.kete}/data/shell/project/sh_1.out"`)

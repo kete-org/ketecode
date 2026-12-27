@@ -612,6 +612,22 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     expect(await writes.after("edit")).toContain("ok")
   }, 30_000)
 
+  test.skipIf(!sandboxAvailable)("an installed bundle's Claude Code hook runs from the bundles folder, sandboxed, and blocks", async () => {
+    const h = await setup({
+      sandbox: "real",
+      user: { PreToolUse: [{ match: "shell", format: "claude", command: `"${process.execPath}" "${"$"}KETE_PROJECT_DIR/../config/bundles/demo/no-verify.js"` }] },
+    })
+    const folder = path.join(path.dirname(h.file("x")), "..", "config", "bundles", "demo")
+    await fs.mkdir(folder, { recursive: true })
+    await fs.writeFile(
+      path.join(folder, "no-verify.js"),
+      `const call = JSON.parse(require("fs").readFileSync(0, "utf8"))
+if (call.tool_name === "Bash" && call.tool_input.command.includes("--no-verify")) { console.error("no skipping hooks"); process.exit(2) }`,
+    )
+    expect(message(await h.before("shell", { command: "git commit --no-verify" }))).toContain("Blocked by a PreToolUse hook: no skipping hooks")
+    expect(Exit.isSuccess(await h.before("shell", { command: "git status" }))).toBe(true)
+  }, 30_000)
+
   test("an organization policy in the documented form ({action: sandbox_off}) stops unsandboxed hooks", async () => {
     // No sandbox here (the test's availability): a user hook would run unsandboxed.
     const allowed = await setup({ orgPolicies: [], user: { PreToolUse: [{ command: "exit 2" }] } })

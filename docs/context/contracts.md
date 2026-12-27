@@ -551,6 +551,12 @@ the same PR.
   (`packages/util/src/kete/skill-source.ts:74`). Evaluated by the **CLI** (`cli/src/kete/skill-flow.ts:132`)
   with the synced policies from the cache; effect `deny` refuses, `ask` asks even with `--yes`. Not yet
   in the platform's `docs/platform/sync-v1.md`; the platform must accept the action name in policy rules.
+- `<config>/bundles.lock.json` and `<project>/.kete/bundles.lock.json` (`cli/src/kete/bundle-lock.ts` v1), written only
+  by `kete bundle`: `{version: 1, marketplaces, bundles: {<name>: {marketplace, version?, commit?, files, config?, hooks,
+  mcp, installedAt}}}`. Additive-only within v1; another version is refused. Accepted bundle formats: `.kete-plugin/`
+  and `.claude-plugin/` (`schema/src/kete/bundle.ts`, docs/bundles.md).
+- Policy action `bundle.install`: same resource and evaluation as `skill.install`, for a marketplace and for another
+  repository it points at. The platform must accept this name too.
 
 ## 8. Config keys and env var names touching these contracts
 

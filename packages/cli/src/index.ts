@@ -121,6 +121,19 @@ const Handlers = Runtime.handlers(Commands, {
     remove: () => import("./kete/skill").then((module) => ({ default: module.removeCommand })),
   },
   // kete_change end
+  // kete_change start: `kete bundle` (kete/bundle.ts)
+  bundle: {
+    install: () => import("./kete/bundle").then((module) => ({ default: module.installCommand })),
+    list: () => import("./kete/bundle").then((module) => ({ default: module.listCommand })),
+    update: () => import("./kete/bundle").then((module) => ({ default: module.updateCommand })),
+    remove: () => import("./kete/bundle").then((module) => ({ default: module.removeCommand })),
+    marketplace: {
+      add: () => import("./kete/bundle").then((module) => ({ default: module.marketplaceAddCommand })),
+      list: () => import("./kete/bundle").then((module) => ({ default: module.marketplaceListCommand })),
+      remove: () => import("./kete/bundle").then((module) => ({ default: module.marketplaceRemoveCommand })),
+    },
+  },
+  // kete_change end
   // kete_change start: `kete models pull` (kete/models-pull.ts)
   models: { $: () => import("./commands/handlers/models"), pull: () => import("./kete/models-pull") },
   // kete_change end

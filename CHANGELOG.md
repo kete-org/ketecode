@@ -6,6 +6,10 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **Plugin bundles:** `kete bundle` installs skills, agents, commands, hooks and MCP servers together from a marketplace
+  repository, including ones made for Claude Code, and updates or removes them as a unit. It shows every command a
+  bundle would run and asks first. See `docs/bundles.md`.
+- **Hooks written for Claude Code** work with `"format": "claude"`. See `docs/hooks.md`.
 - VS Code and JetBrains: when Kete Code asks before changing files, the change opens as a diff in the editor, with
   **Approve Edit** and **Reject Edit**. A setting in each editor turns this off.
 - **Kete Code in GitHub Actions:** a new action reviews pull requests, fixes failing builds and writes release
