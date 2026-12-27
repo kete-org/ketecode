@@ -219,7 +219,8 @@ rule), §8 (build/release commands), ADR `docs/adr/0001-opencode-upstream-strate
 - `.github/workflows/kete-job-image.yml` — the job image's end-to-end test. Path-filtered (entrypoint,
   image, helper and egress modules, the job-mode TypeScript files, and itself) on PR/push to `main`,
   plus `workflow_dispatch`; `ubuntu-latest`, 30 min (~12-15 min): setup-bun → `bun run build
-  --target=kete-linux-x64 --skip-web-ui` → `build.sh --arch amd64` → `e2e.sh kete-job:local` with
+  --target=kete-linux-x64 --skip-web-ui` (release channel: `OPENCODE_CHANNEL: latest`) → `build.sh
+  --arch amd64` → `e2e.sh kete-job:local` with
   `E2E_STATE`/`E2E_KEEP_LOGS=1`; on failure it deletes `tokens.json`/`job.env` and uploads the state
   as an artifact. Pushes nothing. Full detail: the `job-image` card.
 - `.opencode-version` — single line, currently `v2.0.16`; the tag `upstream:check`'s pin check and

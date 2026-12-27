@@ -47,7 +47,8 @@ verified-at: c377dd3136
   `user.max_user_namespaces`. State: `.build/e2e-state/<scenario>/`
   (`E2E_STATE`, `E2E_KEEP_LOGS=1`, `E2E_JOB_TIMEOUT`); it holds test credentials only.
 - Which workflows? `.github/workflows/kete-job-image.yml` (path-filtered PR/push to `main` + dispatch;
-  linux-x64 `kete`, `build.sh --arch amd64`, `e2e.sh`; pushes nothing). The release workflow's `image`
+  linux-x64 `kete` built with the release channel (`OPENCODE_CHANNEL: latest`, so unreleased flags are
+  off as in a release), `build.sh --arch amd64`, `e2e.sh`; pushes nothing). The release workflow's `image`
   job: after build, smoke, extension, extension-e2e and jetbrains (so a failed release never leaves a
   pushed image), builds `kete-job:amd64` (released linux-x64 `kete`, e2e)
   and `kete-job:arm64` (linux-arm64 `kete`, QEMU via `docker/setup-qemu-action`, smoke: entrypoint
