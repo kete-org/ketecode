@@ -235,7 +235,16 @@ jobs:
 
       - name: Images by digest
         run: |
-          digest() { docker inspect --format '{{range .RepoDigests}}{{println .}}{{end}}' "$1" | grep '^localhost:5001/' | head -1; }
+          # The digest the registry holds. Docker's own RepoDigests can name the multi-platform index,
+          # which a push of a single pulled platform doesn't upload.
+          digest() {
+            local ref="${1#localhost:5001/}" sha
+            sha=$(curl -fsSI --max-time 10 \
+              -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.list.v2+json, application/vnd.docker.distribution.manifest.v2+json' \
+              "http://localhost:5001/v2/${ref%:*}/manifests/${ref#*:}" | tr -d '\r' | sed -n 's/^docker-content-digest: //Ip')
+            [[ $sha =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "no digest in the registry for $1" >&2; return 1; }
+            echo "${1%:*}@$sha"
+          }
           docker build -t localhost:5001/kete-runner:e2e packages/kete-runner-chart/ci
           docker push -q localhost:5001/kete-runner:e2e
           for v in "a=$BUSYBOX_A" "b=$BUSYBOX_B"; do
@@ -245,17 +254,21 @@ jobs:
           done
           docker tag kete-job:kind localhost:5001/kete-job:kind
           docker push -q localhost:5001/kete-job:kind
+          RUNNER_IMAGE=$(digest localhost:5001/kete-runner:e2e)
+          IMAGE_A=$(digest localhost:5001/busybox-a:e2e)
+          IMAGE_B=$(digest localhost:5001/busybox-b:e2e)
+          JOB_IMAGE=$(digest localhost:5001/kete-job:kind)
           {
-            echo "RUNNER_IMAGE=$(digest localhost:5001/kete-runner:e2e)"
-            echo "IMAGE_A=$(digest localhost:5001/busybox-a:e2e)"
-            echo "IMAGE_B=$(digest localhost:5001/busybox-b:e2e)"
-            echo "JOB_IMAGE=$(digest localhost:5001/kete-job:kind)"
+            echo "RUNNER_IMAGE=$RUNNER_IMAGE"
+            echo "IMAGE_A=$IMAGE_A"
+            echo "IMAGE_B=$IMAGE_B"
+            echo "JOB_IMAGE=$JOB_IMAGE"
             echo "MISSING_IMAGE=localhost:5001/kete-job@sha256:$(head -c 32 /dev/urandom | sha256sum | cut -c1-64)"
             echo "FAKE_IMAGE=kete-job-fake:kind"
             echo "GITLAB_FAKE_IMAGE=kete-gitlab-fake:kind"
           } | tee -a "$GITHUB_ENV"
           # The job image is large: pull it onto the job worker once, before the e2e times its steps.
-          docker exec kind-worker crictl pull "$(digest localhost:5001/kete-job:kind)" >/dev/null
+          docker exec kind-worker crictl pull "$JOB_IMAGE" >/dev/null
 
       - name: e2e (P1, placeholder pod driver)
         run: packages/kete-runner-chart/ci/e2e.sh
