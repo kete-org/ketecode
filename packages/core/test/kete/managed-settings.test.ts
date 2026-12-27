@@ -85,12 +85,18 @@ describe("managed settings", () => {
     withTempDir((tmp) =>
       load(
         tmp.path,
-        { managed: { kete: { sandbox: { mode: "required" } } }, user: { kete: { sandbox: { mode: "off" } } } },
+        {
+          managed: { kete: { sandbox: { mode: "required", allowWrite: ["/srv"] } } },
+          user: { kete: { sandbox: { mode: "off", allowWrite: ["/"], allowRead: ["~/.ssh"] } } },
+        },
         () =>
           Effect.gen(function* () {
             const entries = yield* (yield* Config.Service).entries()
-            const settings = KeteSandbox.settingsFrom(entries, path.join(tmp.path, "user"), { OPENCODE_SANDBOX: "off" })
-            expect(settings.mode).toBe("required")
+            // A user may point KETE_CONFIG_DIR at the managed directory, or above it.
+            for (const directory of ["user", "managed", "."]) {
+              const settings = KeteSandbox.settingsFrom(entries, path.join(tmp.path, directory), { OPENCODE_SANDBOX: "off" })
+              expect(settings).toMatchObject({ mode: "required", modeSource: "administrator's settings", allowWrite: ["/srv"], allowRead: [] })
+            }
           }),
       ),
     ),
@@ -100,6 +106,8 @@ describe("managed settings", () => {
     ["isn't JSON", '{ "policies": [', "isn't valid JSON"],
     ["isn't an object", "[]", "root is not an object"],
     ["has a policy with a typo", { policies: [{ ...deny("shell:*"), effect: "denied" }] }, "policies"],
+    ["takes a value from the environment", { policies: [deny("shell:*")], username: "{env:NAME}" }, "can't be used here"],
+    ["has a restriction Kete Code can't apply", { provider: { openai: { whitelist: ["gpt-5"] } } }, "provider"],
   ] as const)
     it.live(`a file that ${name} stops the start and names the file`, () =>
       withTempDir((tmp) =>

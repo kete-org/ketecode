@@ -15,6 +15,7 @@ export const message = (file: string, reason: string) =>
 /** `systemRoot`: the root of the drive Windows runs from, found without the environment. */
 export function directory(platform: NodeJS.Platform = process.platform, systemRoot = "C:\\") {
   if (platform === "darwin") return `/Library/Application Support/${Brand.appDirectory}`
-  if (platform === "win32") return path.win32.join(systemRoot, "ProgramData", Brand.appDirectory)
+  // Not ProgramData: ordinary users can create folders there, so one could plant settings and plugins for the others.
+  if (platform === "win32") return path.win32.join(systemRoot, "Program Files", Brand.appDirectory)
   return `/etc/${Brand.appDirectory}`
 }

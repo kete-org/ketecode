@@ -16,7 +16,7 @@ function read(
 ): (string | undefined)[] {
   return names.map((name) => {
     try {
-      return readFileSync(path.join(directory, name), "utf8")
+      return readFileSync(path.join(directory, name), "utf8").replace(/^\uFEFF/, "") // as the runtime reads it
     } catch (error) {
       const code = error instanceof Error && "code" in error ? error.code : undefined
       // A file that can't be read (rather than one that doesn't exist) is said out loud: it might be

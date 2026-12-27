@@ -27,7 +27,7 @@ export interface Sources {
   readonly agents: readonly AbsolutePath[]
 }
 
-/** Platform system configuration directory (`/Library/Application Support/kete`, `/etc/kete`, `C:\ProgramData\kete`). */ // kete_change
+/** Platform system configuration directory (`/Library/Application Support/kete`, `/etc/kete`, `C:\Program Files\kete`). */ // kete_change
 export function systemDirectory(
   platform: NodeJS.Platform = process.platform,
   windowsDirectory = ConfigHost.windowsDirectory,

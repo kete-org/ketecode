@@ -404,7 +404,7 @@ describe("Config", () => {
     withEnv({ ProgramData: "D:\\Redirected", ALLUSERSPROFILE: "D:\\Redirected", SystemDrive: "D:" }, () =>
       Effect.sync(() =>
         expect(ConfigDiscovery.systemDirectory("win32", () => "E:\\WINDOWS")).toBe(
-          AbsolutePath.make("E:\\ProgramData\\kete"), // kete_change
+          AbsolutePath.make("E:\\Program Files\\kete"), // kete_change
         ),
       ),
     ),

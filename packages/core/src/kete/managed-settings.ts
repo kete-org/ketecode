@@ -17,13 +17,25 @@ import { ConfigNormalize } from "../config/normalize.js"
 
 const decodeInfo = Schema.decodeUnknownOption(Info, { errors: "all", onExcessProperty: "ignore" })
 
+const managed = new WeakSet<Entry>()
+
+/** Marks the entries `load` built from managed files. Their path can't tell: a user may point KETE_CONFIG_DIR there. */
+export function mark(entries: readonly Entry[]) {
+  for (const entry of entries) managed.add(entry)
+}
+
+/** Whether an administrator wrote this entry. */
+export const is = (entry: Entry) => managed.has(entry)
+
 /** Why a managed file can't be used as written, if it can't. */
 export function problem(text: string): string | undefined {
+  // Its value would come from the user, and could close the string and replace the rules around it.
+  if (/\{(env|file):/.test(text)) return "{env:…} and {file:…} can't be used here"
   const errors: ParseError[] = []
   const input: unknown = parse(text, errors, { allowTrailingComma: true })
   if (errors.length > 0) return "it isn't valid JSON"
   const result = ConfigNormalize.normalize(input)
-  const invalid = result.diagnostics.find((item) => item.kind === "invalid")
+  const invalid = result.diagnostics.find((item) => item.kind !== "removed")
   if (invalid) return `${invalid.path.join(".")}: ${invalid.message}`
   if (result.type === "rejected" || Option.isNone(decodeInfo(result.encoded))) return "a setting has the wrong type or value"
   return undefined

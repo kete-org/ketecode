@@ -400,6 +400,7 @@ export const layer = (options?: Options) =>
             ? new Document({ ...entry, info: new Info({ ...entry.info, policies: undefined }) })
             : entry,
         )
+        KeteManagedSettings.mark([...managedPolicies, ...managedSettings]) // kete_change: for settings that treat the user's own files differently
         // Integration documents load right after managed policies: every remote, user, and project layer overrides
         // their settings, and since policies evaluate earliest-loaded first, only managed policies outrank theirs.
         // Global entries sit below explicit and direct files; project directories rank above them.
