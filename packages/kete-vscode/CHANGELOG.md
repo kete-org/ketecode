@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.4.0
+
+- Bundles the 0.4.0 `kete` runtime: plugin bundles, marketplace skills, Jupyter notebook editing and
+  settings an administrator controls. Details in the CLI changelog.
 - The status bar shows your credit balance, with a warning sign when it falls below 20% of your
   plan's allowance. A notification tells you once per session when it runs low, when a plan that
   doesn't renew is about to end, and when a request is refused for lack of credits. "Kete Code: Open
