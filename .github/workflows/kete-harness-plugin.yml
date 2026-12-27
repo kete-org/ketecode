@@ -46,8 +46,13 @@ jobs:
         run: shellcheck packages/kete-harness-plugin/scripts/*.sh
 
       # Each build empties its --outdir, so the two targets go to separate directories.
+      # The release channel, as packages/kete-tools/src/release.ts sets it. A pull request's detached
+      # checkout would otherwise build the `local` channel, which turns every unreleased flag on.
       - name: Build the Linux x64 and arm64 kete
         working-directory: packages/cli
+        env:
+          OPENCODE_CHANNEL: latest
+          OPENCODE_VERSION: 0.0.0-ci.${{ github.run_number }}
         run: |
           bun run build --target=kete-linux-x64 --skip-web-ui
           bun run build --target=kete-linux-arm64 --skip-web-ui --skip-install --outdir=dist-arm64
