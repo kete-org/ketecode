@@ -17,7 +17,7 @@ import { Runtime } from "../framework/runtime"
 import { OPENCODE_VERSION } from "../version"
 import { KeteSkillFlow } from "./skill-flow"
 
-const realDeps = (): KeteSkillFlow.Deps => ({
+export const realDeps = (): KeteSkillFlow.Deps => ({
   cwd: process.env.PWD ?? process.cwd(),
   globalDir: Global.Path.config,
   tmp: os.tmpdir(),

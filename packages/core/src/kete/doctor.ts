@@ -17,10 +17,12 @@ import { define } from "@opencode/plugin/effect/plugin"
 import { Info } from "@opencode/schema/config"
 import { KeteDoctorRpc } from "@opencode/schema/kete/doctor"
 import { FSUtil } from "@opencode/util/fs-util"
+import { KeteManagedSettings } from "@opencode/util/kete/managed-settings"
 import { Global } from "@opencode/util/global"
 import { KeteDoctor as KeteDoctorChecks } from "@opencode/util/kete/doctor"
 import { Effect, Option, Schema } from "effect"
 import { Config } from "../config.js"
+import { ConfigDiscovery } from "../config/discovery.js"
 import { ConfigNormalize } from "../config/normalize.js"
 import { ConfigVariable } from "../config/variable.js"
 import { KeteFolderTrust } from "./folder-trust.js"
@@ -97,6 +99,8 @@ export const Plugin = define({
     const trust = yield* KeteFolderTrust.Service
     const global = yield* Global.Service
     const fs = yield* FSUtil.Service
+    const managedDirectory = ConfigDiscovery.systemDirectory()
+    const managedPreferences = `${KeteManagedSettings.preferenceDomain}.plist`
 
     // The loader substitutes the machine's own files always, and project files only once the folder is
     // trusted (untrusted ones load raw); a missing or unreadable `{file:…}` substitutes empty (upstream v2.1.4).
@@ -121,7 +125,13 @@ export const Plugin = define({
                 Effect.map(
                   (checked): KeteDoctorRpc.File => ({
                     path: clip(file.path),
-                    scope: file.project ? "project" : inside(file.path, global.config) ? "global" : "explicit",
+                    scope: file.project
+                      ? "project"
+                      : path.dirname(file.path) === managedDirectory || path.basename(file.path) === managedPreferences
+                        ? "managed"
+                        : inside(file.path, global.config)
+                          ? "global"
+                          : "explicit",
                     ...checked,
                   }),
                 ),

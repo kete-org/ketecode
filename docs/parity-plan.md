@@ -82,9 +82,9 @@ Goal: lead on context efficiency and safe autonomy, the any-model advantage.
 ### Milestone D — Team and automation (Wave 2)
 | # | Item | Source | Status | Size |
 |---|---|---|---|---|
-| D1 | GitHub Action | Claude Code | planned (2) | M |
+| D1 | GitHub Action | Claude Code | built (2026-12-27; `packages/kete-github-action`) | M |
 | D2 | Interactive cloud sessions and remote control of a local session (with Phase 8 P5) | Claude Code | planned (2) | L |
-| D3 | SDK as `@ketecode/sdk`, plus Python | Claude Code | planned (2) | M |
+| D3 | SDK as `@ketecode/sdk`, plus Python | Claude Code | built (2026-12-27; `packages/kete-sdk`, `packages/kete-sdk-python`; PyPI needs an account) | M |
 | D4 | **Streaming JSON output** from `kete run` (for CI, Harness, SDK) | Claude Code | done (`--format stream-json`, `cli/src/kete/run-stream.ts`; docs/run-output.md) | S |
 | D5 | **Local recurring tasks** (`/loop`); cloud schedules already exist | Claude Code | done (`core/src/kete/loop.ts` on upstream's automations, behind `automations`; docs/loop.md) | S |
 
@@ -92,17 +92,17 @@ Goal: lead on context efficiency and safe autonomy, the any-model advantage.
 | # | Item | Source | Status | Size |
 |---|---|---|---|---|
 | E1 | SSO/SCIM | Claude Code | deferred by maintainer (2026-10-10) | L |
-| E2 | Proxy and custom CA verified end to end | Claude Code | planned (3) | S |
-| E3 | **Local managed-settings file** that users can't override, for offline and self-hosted machines; most restrictive wins with platform policy | Claude Code | *new* | M |
-| E4 | **Plugin bundles and marketplace browsing** in the CLI (commands, agents, hooks, MCP together), installing from the platform's marketplace and MCP registry; single skills install earlier through A9 | Claude Code | *new* | L |
+| E2 | Proxy and custom CA verified end to end (`docs/network.md`) | Claude Code | **built 2026-12-27** | S |
+| E3 | **Local managed-settings file** that users can't override, for offline and self-hosted machines; most restrictive wins with platform policy | Claude Code | built (2026-12-27; docs/managed-settings.md) | M |
+| E4 | **Plugin bundles and marketplace browsing** in the CLI (commands, agents, hooks, MCP together), installing from the platform's marketplace and MCP registry; single skills install earlier through A9 | Claude Code | built 2026-12-27 as `kete bundle` and `/bundle` (`docs/bundles.md`, `docs/tasks/2026-10-26-plugin-bundles`) | L |
 
 ### Milestone F — Reach (Wave 4)
 | # | Item | Source | Status | Size |
 |---|---|---|---|---|
 | F1 | Browser automation preset (Playwright MCP) | Claude Code | done (`kete mcp add playwright`) | S |
-| F2 | IDE pre-apply diff review everywhere; JetBrains Marketplace listing | Claude Code | planned (4) | M |
+| F2 | IDE pre-apply diff review everywhere; JetBrains Marketplace listing | Claude Code | built 2026-12-27 (docs/tasks/2026-12-27-edit-preview), unreleased | M |
 | F3 | Desktop app | Claude Code | in progress (#78, Code and Work modes #93–#102; not released) | L |
-| F4 | **Jupyter notebook editing tool** | Claude Code | *new* | S |
+| F4 | **Jupyter notebook editing tool** (`notebook`, `core/src/kete/notebook.ts`) | Claude Code | **built 2026-12-27** | S |
 
 ## Order of work
 One TypeScript agent at a time in the main checkout, so the milestones run in sequence; platform

@@ -22269,6 +22269,10 @@
           },
           "sandbox": {
             "type": "boolean"
+          },
+          "format": {
+            "type": "string",
+            "enum": ["claude"]
           }
         },
         "required": ["command"],

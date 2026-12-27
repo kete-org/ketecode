@@ -231,6 +231,57 @@ export const specs = [
       }),
     ],
   }),
+  Spec.make("bundle", {
+    description: "Install, list, update and remove plugin bundles: skills, agents, commands, hooks and MCP servers from a marketplace repository",
+    commands: [
+      Spec.make("install", {
+        description: "Install a bundle after showing everything it adds and every command it would run",
+        params: {
+          bundle: Argument.String("bundle").pipe(Argument.withDescription("<bundle>@<marketplace>, like kete-loom@kete-loom")),
+          project: Flag.Boolean("project").pipe(Flag.withDescription("Install for this project (.kete) instead of for you"), Flag.withDefault(false)),
+          skipExisting: Flag.Boolean("skip-existing").pipe(Flag.withDescription("Leave out what has a name you already use, instead of stopping"), Flag.withDefault(false)),
+          yes: Flag.Boolean("yes").pipe(Flag.withDescription("Install without asking (an organization policy can still require it)"), Flag.withDefault(false)),
+        },
+      }),
+      Spec.make("list", {
+        description: "List installed bundles",
+        params: { project: Flag.Boolean("project").pipe(Flag.withDescription("List this project's bundles"), Flag.withDefault(false)) },
+      }),
+      Spec.make("update", {
+        description: "Update installed bundles to their marketplace's version, keeping files you edited",
+        params: {
+          bundle: Argument.String("bundle").pipe(Argument.withDescription("Bundle to update (default: all)"), Argument.optional),
+          project: Flag.Boolean("project").pipe(Flag.withDescription("Update this project's bundles"), Flag.withDefault(false)),
+          yes: Flag.Boolean("yes").pipe(Flag.withDescription("Update without asking (an organization policy can still require it)"), Flag.withDefault(false)),
+        },
+      }),
+      Spec.make("remove", {
+        description: "Remove a bundle and everything it added, except files you edited",
+        params: {
+          bundle: Argument.String("bundle").pipe(Argument.withDescription("Bundle to remove")),
+          project: Flag.Boolean("project").pipe(Flag.withDescription("Remove it from this project"), Flag.withDefault(false)),
+          yes: Flag.Boolean("yes").pipe(Flag.withDescription("Remove without asking"), Flag.withDefault(false)),
+        },
+      }),
+      Spec.make("marketplace", {
+        description: "Add, list and remove the repositories bundles are installed from",
+        commands: [
+          Spec.make("add", {
+            description: "Add a marketplace; installs nothing",
+            params: {
+              source: Argument.String("source").pipe(Argument.withDescription("A git URL, owner/repo on GitHub, or a local folder")),
+              ref: Flag.String("ref").pipe(Flag.withDescription("Branch, tag or commit (default: the default branch)"), Flag.optional),
+            },
+          }),
+          Spec.make("list", { description: "List marketplaces" }),
+          Spec.make("remove", {
+            description: "Remove a marketplace; bundles installed from it stay",
+            params: { name: Argument.String("name").pipe(Argument.withDescription("Marketplace to remove")) },
+          }),
+        ],
+      }),
+    ],
+  }),
   Spec.make("completion", {
     description: `Print a shell completion script for ${Brand.cliName} (run without a shell for install lines)`,
     params: {

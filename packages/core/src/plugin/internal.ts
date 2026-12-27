@@ -146,6 +146,7 @@ import { KeteOffline } from "../kete/offline.js" // kete_change
 import { KeteSessionMove } from "../kete/session-move.js" // kete_change
 import { KeteStaleWrite } from "../kete/stale-write.js" // kete_change
 import { KeteWorkflows } from "../kete/workflows.js" // kete_change
+import { KeteNotebook } from "../kete/notebook.js" // kete_change
 import { KeteTodo } from "../kete/todo.js" // kete_change
 import { KeteLsp } from "../kete/lsp.js" // kete_change
 import { KeteHooks } from "../kete/hooks.js" // kete_change
@@ -305,6 +306,7 @@ const pre = [
   WebFetchTool.Plugin,
   WebSearchTool.Plugin,
   WriteTool.Plugin,
+  KeteNotebook.Plugin, // kete_change: view and edit Jupyter notebooks by cell; see kete/notebook.ts
   WarmingPlugin.Plugin,
   // kete_change: after SkillPlugin and OpenCodeTools; replaces their OpenCode-specific skills and namespace text
   KeteSkillPlugin.Plugin,

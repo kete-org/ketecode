@@ -6,6 +6,9 @@
     <vendor>Kete Code</vendor>
 
     <depends>com.intellij.modules.platform</depends>
+    <!-- The chat's browser. Since 2026.2 its classes come from this bundled plugin, only when declared. Optional,
+         because IDEs before 2025.3.1 don't know the id and have the classes in the platform. -->
+    <depends optional="true" config-file="kete-jcef.xml">com.intellij.modules.jcef</depends>
     <!-- "Open in Terminal" (KeteTerminal.kt) works only with the IDE's Terminal plugin. -->
     <depends optional="true" config-file="kete-terminal.xml">org.jetbrains.plugins.terminal</depends>
 
@@ -47,6 +50,8 @@
             <action id="Kete.OpenSession" class="ai.ketecode.jetbrains.OpenSessionAction" text="Open Session…"
                     description="Open or continue one of this project's Kete Code sessions"/>
             <separator/>
+            <action id="Kete.ShowProposedEdit" class="ai.ketecode.jetbrains.ShowProposedEditAction" text="Show Edit Waiting for Approval"
+                    description="Open the change Kete Code wants to make as a diff, to approve or reject it"/>
             <action id="Kete.ReviewChanges" class="ai.ketecode.jetbrains.ReviewChangesAction" text="Review Changes"
                     description="Show the last turn's changes in the diff viewer"/>
             <action id="Kete.RevertFile" class="ai.ketecode.jetbrains.RevertFileAction" text="Revert File…"

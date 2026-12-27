@@ -6,6 +6,10 @@
   plan's allowance. A notification tells you once per session when it runs low, when a plan that
   doesn't renew is about to end, and when a request is refused for lack of credits. "Kete Code: Open
   Billing" opens your organization's billing page.
+- When Kete Code asks before changing files, the change opens as a diff: the file now on the left, the file as the
+  edit would leave it on the right. **Approve Edit** and **Reject Edit** are in the diff's title bar, and answering in
+  the chat closes it. `kete.chat.openProposedEdits` turns this off; **Kete Code: Show the Edit Waiting for Approval**
+  opens it by hand.
 
 ## 0.3.0
 

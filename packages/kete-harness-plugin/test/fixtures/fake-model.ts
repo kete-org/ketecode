@@ -13,11 +13,13 @@ export const finalAnswer = `Fixed the build: the missing file is restored. (debu
 
 /** By default the first turn writes a file; with `shell`, it runs that command with the shell tool instead. */
 export function startFakeModel(options: { file?: string; content?: string; shell?: string } = {}): FakeModel {
+  // The GitHub Action's e2e runs the step on Docker's own network, where the host isn't 127.0.0.1.
+  const host = process.env.KETE_FAKE_HOST ?? "127.0.0.1"
   const requests: FakeModel["requests"] = []
   let n = 0
   const server = Bun.serve({
     port: 0,
-    hostname: "127.0.0.1",
+    hostname: host,
     async fetch(req) {
       const url = new URL(req.url)
       if (req.method === "GET" && url.pathname.endsWith("/models"))
@@ -74,5 +76,5 @@ export function startFakeModel(options: { file?: string; content?: string; shell
       return new Response(stream, { headers: { "content-type": "text/event-stream" } })
     },
   })
-  return { url: `http://127.0.0.1:${server.port}/v1`, requests, stop: () => server.stop(true) }
+  return { url: `http://${host}:${server.port}/v1`, requests, stop: () => server.stop(true) }
 }

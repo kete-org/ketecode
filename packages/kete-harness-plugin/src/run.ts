@@ -276,7 +276,7 @@ function commitAndPush(
       worktree: input.worktree,
       branch: input.branch,
       remote: input.push.remote,
-      message: `${title}\n\nMade by Kete Code in a Harness pipeline step.`,
+      message: `${title}\n\nMade by Kete Code in a CI pipeline step.`,
       author: { name: settings.authorName, email: settings.authorEmail },
       credentials: input.env,
     },

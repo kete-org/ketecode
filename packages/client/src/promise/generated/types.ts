@@ -3143,6 +3143,7 @@ export type ConfigEntry =
               timeout?: number
               network?: boolean
               sandbox?: boolean
+              format?: "claude"
             }>
             PostToolUse?: Array<{
               command: string
@@ -3150,6 +3151,7 @@ export type ConfigEntry =
               timeout?: number
               network?: boolean
               sandbox?: boolean
+              format?: "claude"
             }>
             UserPromptSubmit?: Array<{
               command: string
@@ -3157,14 +3159,23 @@ export type ConfigEntry =
               timeout?: number
               network?: boolean
               sandbox?: boolean
+              format?: "claude"
             }>
-            Stop?: Array<{ command: string; match?: string; timeout?: number; network?: boolean; sandbox?: boolean }>
+            Stop?: Array<{
+              command: string
+              match?: string
+              timeout?: number
+              network?: boolean
+              sandbox?: boolean
+              format?: "claude"
+            }>
             SubagentStop?: Array<{
               command: string
               match?: string
               timeout?: number
               network?: boolean
               sandbox?: boolean
+              format?: "claude"
             }>
             SessionStart?: Array<{
               command: string
@@ -3172,6 +3183,7 @@ export type ConfigEntry =
               timeout?: number
               network?: boolean
               sandbox?: boolean
+              format?: "claude"
             }>
             Notification?: Array<{
               command: string
@@ -3179,6 +3191,7 @@ export type ConfigEntry =
               timeout?: number
               network?: boolean
               sandbox?: boolean
+              format?: "claude"
             }>
             PreCompact?: Array<{
               command: string
@@ -3186,6 +3199,7 @@ export type ConfigEntry =
               timeout?: number
               network?: boolean
               sandbox?: boolean
+              format?: "claude"
             }>
             unsandboxed?: boolean
           }

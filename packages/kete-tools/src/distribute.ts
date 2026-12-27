@@ -5,7 +5,8 @@
 //   distribute public <release-dir> <out-dir> [--partial]   the public file set + its SHA256SUMS
 //   distribute homebrew <public-dir> <out-file>             Formula/kete.rb for kete-org/homebrew-tap
 //   distribute npm <public-dir> <out-dir> [--repository <url>]
-//                                                           @ketecode/cli and its platform packages
+//                                                           @ketecode/cli, its platform packages and
+//                                                           @ketecode/sdk
 //   distribute notes <public-dir> <out-file>                release notes for kete-org/kete-releases
 //   distribute verify <public-dir> -                         checks a signed public release before it
 //                                                           is published: SHA256SUMS.sig against the
@@ -141,7 +142,7 @@ const npmScope = Brand.distribution.npmPackage
 
 export type NpmPackage = { readonly directory: string; readonly manifest: Record<string, unknown> }
 
-/** The package.json of every npm package for `version`: platform packages first, the launcher last. */
+/** The package.json of every npm package for `version`, each after the packages it depends on. */
 export function npmManifests(version: string, options: { repository?: string } = {}): NpmPackage[] {
   const common = {
     version,
@@ -176,6 +177,19 @@ export function npmManifests(version: string, options: { repository?: string } =
         optionalDependencies: Object.fromEntries(platforms.map((entry) => [entry.manifest.name, version])),
       },
     },
+    {
+      directory: "sdk",
+      manifest: {
+        name: "@ketecode/sdk",
+        description: `Run ${Brand.displayName} from TypeScript and JavaScript.`,
+        ...common,
+        type: "module",
+        exports: { ".": { types: "./dist/index.d.ts", default: "./dist/index.js" } },
+        files: ["dist", "README.md", "LICENSE", "NOTICE"],
+        engines: { node: ">=18" },
+        dependencies: { [npmScope]: version },
+      },
+    },
   ]
 }
 
@@ -185,9 +199,17 @@ function writeNpm(publicDir: string, out: string, repository: string | undefined
   fs.rmSync(out, { recursive: true, force: true })
   for (const pkg of npmManifests(release.version, { repository })) {
     const directory = path.join(out, pkg.directory)
-    fs.mkdirSync(path.join(directory, "bin"), { recursive: true })
+    fs.mkdirSync(directory, { recursive: true })
     fs.writeFileSync(path.join(directory, "package.json"), JSON.stringify(pkg.manifest, null, 2) + "\n")
     for (const file of ["LICENSE", "NOTICE"]) fs.copyFileSync(path.join(root, file), path.join(directory, file))
+    if (pkg.directory === "sdk") {
+      const sdk = path.join(root, "packages/kete-sdk")
+      const built = run(["bun", "run", "build", "--outDir", path.resolve(directory, "dist")], { cwd: sdk })
+      if (built.code !== 0) throw new Error(`building ${String(pkg.manifest.name)} failed: ${built.stdout}${built.stderr}`)
+      fs.copyFileSync(path.join(sdk, "README.md"), path.join(directory, "README.md"))
+      continue
+    }
+    fs.mkdirSync(path.join(directory, "bin"))
     const platform = npmPlatforms.find((entry) => `cli-${entry.suffix}` === pkg.directory)
     if (!platform) {
       fs.copyFileSync(path.join(distribution, "npm/kete.js"), path.join(directory, "bin/kete.js"))
