@@ -429,6 +429,14 @@ export const guarded: ReadonlySet<string> = new Set([
   KeteSandbox.Plugin.id,
   KeteSandbox.ApprovalPlugin.id,
   KeteWorkMode.Plugin.id,
+  // Organization policy, the permission modes and ceiling, and the hooks that check or refuse actions
+  KeteAgentSync.Plugin.id,
+  KetePermissionMode.Plugin.id,
+  KetePermissionCeiling.Plugin.id,
+  KeteSessionMove.Plugin.id,
+  KeteWorktrees.Plugin.id,
+  KeteBudgetRule.Plugin.id,
+  KeteHooks.Plugin.id,
 ])
 // kete_change end
 
