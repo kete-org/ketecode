@@ -57,10 +57,14 @@ export async function read(config: string, organization: string) {
 }
 
 export async function write(config: string, cached: Cached) {
-  const target = file(config, cached.response.organization.id)
+  await writeAtomic(file(config, cached.response.organization.id), cached)
+}
+
+/** Writes `value` as JSON to `target`, readable by the user only, so a reader never sees half a file. */
+export async function writeAtomic(target: string, value: unknown) {
   await mkdir(path.dirname(target), { recursive: true, mode: 0o700 })
   const temporary = `${target}.${randomUUID()}.tmp`
-  await writeFile(temporary, JSON.stringify(cached, null, 2) + "\n", { mode: 0o600 })
+  await writeFile(temporary, JSON.stringify(value, null, 2) + "\n", { mode: 0o600 })
   await replace(temporary, target).catch(async (error: unknown) => {
     await rm(temporary, { force: true })
     throw error

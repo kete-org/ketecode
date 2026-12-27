@@ -19,6 +19,7 @@ import { UI } from "./ui"
 import { KeteFolderTrustCli } from "../kete/folder-trust" // kete_change
 import type { KeteRunStream } from "../kete/run-stream" // kete_change
 import { KeteSetup } from "@opencode/util/kete/setup" // kete_change
+import { KeteBillingRpc } from "@opencode/schema/kete/billing" // kete_change
 
 type Input = {
   client: OpenCodeClient
@@ -176,6 +177,13 @@ export async function runNonInteractivePrompt(input: Input) {
         }
       }
       if (sessionID !== input.sessionID) continue
+      // kete_change start: low balance and plan-ending notices go to stderr, one line each
+      const notice = KeteBillingRpc.warning(event)
+      if (notice) {
+        UI.println(notice.message)
+        continue
+      }
+      // kete_change end
       if (event.type === "session.inbox.delivered" && event.data.inboxID === messageID) state.promoted = true
       // A busy period that ends before this prompt is delivered leaves the prompt queued for good.
       if (terminal && !state.promoted && terminal.error) state.failure ??= terminal.error

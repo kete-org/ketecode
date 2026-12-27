@@ -6,6 +6,12 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **`kete usage`** shows your plan, credit balance and cloud hours (`--format json` for scripts), and
+  **`kete billing`** opens your organization's billing page.
+- **Running out of credits:** Kete warns once per session when your balance falls below 20% of your
+  plan's allowance, or when a plan that doesn't renew is about to end. When a request is refused for
+  lack of credits, the message links to the billing page and Kete asks before continuing on a cheaper
+  model; it never switches by itself, and no answer in five minutes ends the turn.
 - **Plugin bundles:** `kete bundle`, or `/bundle` in the terminal UI, installs skills, agents, commands, hooks and MCP servers together from a marketplace
   repository, including ones made for Claude Code, and updates or removes them as a unit. It shows every command a
   bundle would run and asks first. See `docs/bundles.md`.

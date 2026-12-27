@@ -46,7 +46,7 @@ import {
   type WebviewView,
 } from "vscode"
 import { Brand } from "@opencode/util/kete/brand"
-import { authorizeURL, parseWhoami } from "./account"
+import { authorizeURL, parseWhoami, sameAccount, type Account } from "./account"
 import { resolve } from "./binary"
 import { chatHtml, fromFrame, pairingUrl } from "./chat"
 import { editorContext, same, type EditorContext } from "./editor-context"
@@ -58,6 +58,7 @@ import { before as beforeContent } from "./review"
 import { authorized, handle as handleMcp, SERVER_NAME, type Diagnostic } from "./editor-tools"
 import { ago, isSessionID, parseSessions, sessionFromLink, sessionLink, type SessionItem } from "./sessions"
 import * as Share from "./share"
+import * as Billing from "./billing"
 import { fileReference } from "./reference"
 import { Server } from "./server"
 import { applySettings, configDirectory, httpUrl, machineSetting, type KeteSettings } from "./settings"
@@ -79,9 +80,13 @@ type State = {
   /** When the account was last read. */
   checked: number
   account: AccountState
+  /** The last account read without an error, to notice a sign-in or switch made in a terminal. */
+  knownAccount: Account | undefined
   /** Where each chat is shown, to know whether the user can see it and to badge the sidebar view. */
   readonly surfaces: Map<Webview, WebviewView | WebviewPanel>
   attention: Attention
+  /** The plan and credit balance the runtime last reported (./billing.ts). */
+  billing: Billing.Status | undefined
   editor: EditorContext | undefined
   events: EventStream | undefined
   /** For the status API (end-to-end tests): the last editor file a chat showed, event-stream connections. */
@@ -128,8 +133,10 @@ export function activate(context: ExtensionContext) {
     delivered: 0,
     checked: 0,
     account: undefined,
+    knownAccount: undefined,
     surfaces: new Map(),
     attention: empty,
+    billing: undefined,
     editor: undefined,
     events: undefined,
     editorApplied: null,
@@ -249,6 +256,7 @@ export function activate(context: ExtensionContext) {
     commands.registerCommand("kete.signIn", () => signIn(state)),
     commands.registerCommand("kete.signOut", () => signOut(state)),
     commands.registerCommand("kete.statusMenu", () => statusMenu(state)),
+    commands.registerCommand("kete.openBilling", () => openBilling(state)),
     commands.registerCommand("kete.sendSelection", () => sendContext(state, true)),
     commands.registerCommand("kete.sendFile", () => sendContext(state, false)),
     ...[BEFORE, PROPOSED].map((scheme) =>
@@ -295,7 +303,9 @@ export function activate(context: ExtensionContext) {
     }),
     // Picks up `kete login`/`logout` run in a terminal; at most every 30 s, since it runs the binary.
     window.onDidChangeWindowState((window) => {
-      if (window.focused && Date.now() - state.checked > 30_000) void refreshAccount(state)
+      if (window.focused && Date.now() - state.checked > 30_000)
+        // The running server read the old account when it started, so another one means a reload.
+        void refreshAccount(state).then((switched) => (switched ? reloadServerConfig(state) : refreshBilling(state)))
     }),
     commands.registerCommand("kete.openNewTerminal", () => openTerminal(state)),
     commands.registerCommand("kete.openTerminal", () => {
@@ -377,7 +387,7 @@ function render(state: State) {
   const active = activeSession(state)
   const mode = active === undefined ? undefined : state.modes.get(active)
   void commands.executeCommand("setContext", "kete.askBeforeEdits", mode === "ask")
-  const bar = statusBar(state.server.state, state.account, state.attention.pending.size, mode)
+  const bar = statusBar(state.server.state, state.account, state.attention.pending.size, mode, state.billing)
   state.item.text = bar.text
   state.item.tooltip = bar.tooltip
   state.item.backgroundColor = bar.error ? new ThemeColor("statusBarItem.errorBackground") : undefined
@@ -398,7 +408,7 @@ async function reloadServerConfig(state: State) {
     headers: { authorization: `Basic ${Buffer.from(`opencode:${connection.password}`).toString("base64")}` },
     signal: AbortSignal.timeout(30_000),
   }).catch((error: unknown) => error)
-  if (response instanceof Response && response.ok) return
+  if (response instanceof Response && response.ok) return refreshBilling(state)
   state.output.warn(`reloading the server configuration failed: ${response instanceof Response ? response.status : String(response)}`)
 }
 
@@ -508,6 +518,7 @@ function startEvents(state: State) {
     onConnect: async (connection) => {
       state.eventConnections++
       refreshSessions(state)
+      void refreshBilling(state)
       const folder = workspace.workspaceFolders?.[0]?.uri.fsPath
       if (!folder) return
       const response = await fetch(`${connection.url}/api/permission/request?directory=${encodeURIComponent(folder)}`, {
@@ -527,6 +538,12 @@ function startEvents(state: State) {
       renderAttention(state)
     },
     onEvent: (event) => {
+      if (event.type === Billing.CHANGED) {
+        state.billing = Billing.parseStatus(event.data)
+        render(state)
+      }
+      const notice = Billing.parseNotice(event)
+      if (notice) void notifyBilling(state, notice)
       if (event.type.startsWith("mcp.") || event.type.startsWith("integration.")) state.mcp.refresh()
       const next = reduce(state.attention, event)
       if (event.type === "session.metadata.updated" && isSessionMetadataEvent(event.data) && state.modes.has(event.data.sessionID))
@@ -571,6 +588,36 @@ async function notify(state: State, change: NonNullable<ReturnType<typeof reduce
       : await window.showInformationMessage(message, "Open Chat", "Review Changes")
   if (choice === "Open Chat") await commands.executeCommand("kete.chat.focus")
   if (choice === "Review Changes") await reviewChanges(state, undefined, change.sessionID)
+}
+
+/** The balance for the status bar. A runtime without the RPC, or without plans, shows none. */
+async function refreshBilling(state: State) {
+  const folder = workspace.workspaceFolders?.[0]?.uri.fsPath
+  if (!folder || state.server.state.state !== "running") return
+  const connection = await state.server.connection()
+  const response = await fetch(Billing.statusUrl(connection.url, folder), {
+    method: "POST",
+    headers: { authorization: basic(connection.password), "content-type": "application/json" },
+    body: JSON.stringify({ input: {} }),
+    signal: AbortSignal.timeout(15_000),
+  }).catch(() => undefined)
+  const body: unknown = response?.ok ? await response.json().catch(() => undefined) : undefined
+  state.billing = Billing.parseStatus(typeof body === "object" && body !== null && "output" in body ? body.output : undefined)
+  render(state)
+}
+
+async function notifyBilling(state: State, notice: Billing.Notice) {
+  if (notice.inChat && chatVisible(state)) return
+  if (!workspace.getConfiguration("kete").get<boolean>("chat.notifications", true)) return
+  const url = notice.url
+  const choice = await window.showWarningMessage(notice.message, ...(url ? ["Open Billing"] : []))
+  if (choice && url) await env.openExternal(Uri.parse(url))
+}
+
+async function openBilling(state: State) {
+  await refreshBilling(state)
+  if (state.billing?.url) return void (await env.openExternal(Uri.parse(state.billing.url)))
+  window.showInformationMessage(`No billing page to open. Open a folder, start a chat and sign in to ${Brand.displayName} first.`)
 }
 
 async function sessionTitle(state: State, sessionID: string) {
@@ -922,6 +969,7 @@ async function sendContext(state: State, selection: boolean) {
 // ---------------------------------------------------------------------------------------------------
 // Account
 
+/** Re-reads the account; true when it is another one than was last read. */
 async function refreshAccount(state: State) {
   state.checked = Date.now()
   const next = await binary(state.context)
@@ -929,8 +977,11 @@ async function refreshAccount(state: State) {
     .then((result): AccountState => parseWhoami(result.stdout))
     .catch((error: unknown): AccountState => ({ error: error instanceof Error ? error.message : String(error) }))
   state.account = next
+  const known = state.knownAccount
+  if (next !== undefined && !("error" in next)) state.knownAccount = next
   void commands.executeCommand("setContext", "kete.signedIn", next !== undefined && !("error" in next) && next.signedIn)
   render(state)
+  return known !== undefined && state.knownAccount !== undefined && !sameAccount(known, state.knownAccount)
 }
 
 async function signIn(state: State) {
@@ -1017,6 +1068,7 @@ async function statusMenu(state: State) {
     signedIn
       ? { label: "$(sign-out) Sign Out", command: "kete.signOut" }
       : { label: `$(sign-in) Sign in to ${Brand.displayName}`, command: "kete.signIn" },
+    ...(signedIn && state.billing?.url ? [{ label: "$(credit-card) Open Billing", command: "kete.openBilling" }] : []),
     { label: "$(debug-restart) Restart Server", command: "kete.restartServer" },
     { label: "$(output) Show Logs", command: "kete.showLogs" },
   ]

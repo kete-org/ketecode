@@ -5,6 +5,7 @@
 // negative), `currency` and `organization`. Nothing is shown without a platform connection.
 
 import { Plugin } from "@opencode/plugin/tui"
+import { KeteBillingRpc } from "@opencode/schema/kete/billing"
 import { Brand } from "@opencode/util/kete/brand"
 import { createMemo, Show } from "solid-js"
 
@@ -68,6 +69,11 @@ export function KeteBalance(props: { context: Plugin.Context; sessionID: string 
 export default Plugin.define({
   id: "kete.sidebar.balance",
   setup(context) {
+    // Once per session, from the runtime (core/src/kete/billing.ts).
+    context.data.listen(({ details }) => {
+      const notice = KeteBillingRpc.warning(details)
+      if (notice) context.ui.toast.show({ variant: "warning", message: notice.message, sessionID: notice.sessionID })
+    })
     context.ui.slot({
       append: "sidebar.content",
       render: (props) => <KeteBalance context={context} sessionID={props.sessionID} />,

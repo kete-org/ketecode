@@ -566,6 +566,22 @@ describe("runNonInteractivePrompt", () => {
     })
   }
 
+  // kete_change start: kete.billing notices
+  test("a billing warning goes to stderr, never into the output", async () => {
+    const notice = {
+      id: "evt_notice",
+      created: 0,
+      type: "rpc.kete.billing.notice",
+      location,
+      data: { sessionID: "ses_1", kind: "low-balance", message: "Your credit balance is low" },
+    } as unknown as V2Event
+    const output = await capture({ format: "json", turn: (messageID) => [prompted(messageID), notice, settled()] })
+    expect(output.stderr).toContain("Your credit balance is low")
+    expect(output.stdout).not.toContain("Your credit balance is low")
+    expect(output.exitCode).toBe(0)
+  })
+  // kete_change end
+
   test("renders a native terminal failure snapshot when live progress was missed", async () => {
     const rendered: SessionMessageAssistantTool[] = []
     const failed: SessionMessageAssistantTool[] = []

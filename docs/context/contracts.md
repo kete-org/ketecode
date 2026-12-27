@@ -528,6 +528,13 @@ the same PR.
 - **Relies on:** `content_hash` = SHA-256 of canonical JSON over the raw `definition`, `requirements` and each file's path, flag and SHA-256; `definition.instructions` being SKILL.md's body, so the client adds `name` and `description` (from `summary`) itself; `policy` being anything but `allowed` meaning no files.
 - **Change rule:** additive only; unknown fields are ignored but still hashed.
 
+## 6k. Billing v1 (`GET /api/v1/billing`) and the gateway's credit refusals
+
+- **Doc:** `docs/platform/billing-v1.md`; the platform's source is `packages/shared/src/api/v1/billing.ts` there.
+- **Client:** `packages/util/src/kete/billing.ts` (lenient decode; account key only, no redirects, 15 s). 404 = pricing off, hide everything.
+- **Gateway:** `x-kete-credits-remaining` (decimal credits, after the request's worst-case hold, so only a prompt to read the balance again) and the refusals `kete_credits_exhausted` and `kete_spend_limit_exceeded` in `x-kete-error-code`, with `suggested_model`, `balance_credits` and `topup_url` in the error (`packages/core/src/kete/billing.ts`). `suggested_model` is a free or efficient model of the same provider, not compared with the refused one, so the runtime checks the prices. There is no fallback header: continuing on another model is a new request naming that model.
+- **Change rule:** additive only; an absent entitlement means "not limited here". See card `billing`.
+
 ## 7. Local account state files (not wire contracts, but part of the shared surface)
 
 - `<config>/account.json` — `packages/util/src/kete/account.ts:18-28` (`Account`

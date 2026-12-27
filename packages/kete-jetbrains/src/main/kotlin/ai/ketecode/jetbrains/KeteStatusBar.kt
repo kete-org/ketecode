@@ -53,7 +53,7 @@ class KeteStatusBarWidget(private val project: Project) : StatusBarWidget, Statu
 
     private fun bar(): StatusText.Bar {
         val runtime = KeteRuntime.get()
-        return StatusText.bar(runtime.status, runtime.account, runtime.attention.pending.size)
+        return StatusText.bar(runtime.status, runtime.account, runtime.attention.pending.size, runtime.billing)
     }
 
     override fun getText(): String = bar().text

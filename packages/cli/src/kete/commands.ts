@@ -130,6 +130,13 @@ export const specs = [
       ),
     },
   }),
+  Spec.make("usage", {
+    description: `Show your ${Brand.displayName} plan, credit balance and cloud hours`,
+    params: {
+      format: Flag.Literals("format", ["default", "json"]).pipe(Flag.withDescription("Output format"), Flag.withDefault("default")),
+    },
+  }),
+  Spec.make("billing", { description: `Open your organization's ${Brand.displayName} billing page in the browser` }),
   Spec.make("sandbox", {
     description: `Show whether the shell commands the agent runs go through ${Brand.displayName}'s OS sandbox (docs/sandbox.md)`,
     params: {
