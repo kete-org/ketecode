@@ -6,11 +6,30 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 
 ## Unreleased
 
+- **Plugin bundles:** `kete bundle`, or `/bundle` in the terminal UI, installs skills, agents, commands, hooks and MCP servers together from a marketplace
+  repository, including ones made for Claude Code, and updates or removes them as a unit. It shows every command a
+  bundle would run and asks first. See `docs/bundles.md`.
+- **Hooks written for Claude Code** work with `"format": "claude"`. See `docs/hooks.md`.
+- VS Code and JetBrains: when Kete Code asks before changing files, the change opens as a diff in the editor, with
+  **Approve Edit** and **Reject Edit**. A setting in each editor turns this off.
+- **Kete Code in GitHub Actions:** a new action reviews pull requests, fixes failing builds and writes release
+  notes, with a spending limit and any model. It can comment on the pull request or open one with its fix. See
+  `docs/integrations/github-actions.md`.
 - **Marketplace skills from the terminal:** `kete skill add marketplace:<slug>` installs a skill from the
   Kete marketplace after showing its files, scripts and what its publisher says it runs and contacts.
   `--ref 1.2.0` pins a version, and `kete skill list`, `update` and `remove` work on it too. You need to be
   signed in, and your organization's marketplace policy applies.
 - **JetBrains plugin:** the chat opens again in 2026.2 and later IDEs. It failed there with an error in 0.3.0.
+- **Jupyter notebooks:** the agent views a notebook as numbered cells and replaces, inserts or deletes one cell at
+  a time, without touching the rest of the file. It asks for the same approvals as any other read or edit, and it
+  doesn't run cells: a changed code cell's old outputs are cleared.
+- **Settings an administrator controls:** a file such as `/etc/kete/kete.json`, or a macOS device management profile,
+  sets rules that users and projects can't override. Kete Code doesn't start if that file can't be used. The old
+  inherited location (`/etc/opencode`, `ai.opencode.managed`) is no longer read. See `docs/managed-settings.md`.
+- **Behind a company proxy:** a certificate Kete Code doesn't trust now fails at once and says how to add your
+  company's CA, instead of retrying. `docs/network.md` lists the proxy and certificate settings.
+- **SDKs:** run Kete Code from TypeScript or JavaScript (`npm install @ketecode/sdk`) or Python, with live events, the
+  outcome and cost, and cancellation. See `docs/run-output.md`.
 
 ## 0.3.0
 

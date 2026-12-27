@@ -164,6 +164,8 @@ Mistakes to avoid, grouped. Each item cites where the rule lives or where it bit
   by platform (`job-mode` card).
 - **A spawned child's pipe can't be closed from the parent through effect's spawner**: the handle
   exposes a PassThrough, not the socket (`job-standalone.ts` fd 4; `job-mode` card).
+- **Bun reads `NODE_EXTRA_CA_CERTS`/`SSL_CERT_FILE` only when a process starts, and ignores a missing file**
+  (`docs/network.md`; end-to-end test `packages/cli/test/kete/proxy.test.ts`).
 - **`HTTP_PROXY` turns a Bun `fetch` over a unix socket into an absolute-form request.** Keep proxy
   variables out of any env whose process talks to a local socket server over `http://` (the job's
   `kete` has `HTTPS_PROXY` only; `server-sdk` card).

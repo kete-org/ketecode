@@ -206,7 +206,7 @@ export const Plugin = {
                 metadata: {
                   filepath: targets.map((target) => target.resource).join(", "),
                   diff: patchFiles.map((file) => `${file.patch}\n`).join(""),
-                  files: patchFiles,
+                  files: prepared.map((change) => patchFile(change, change.after, false)), // kete_change: whole lines, so an editor can apply the patch and show it (docs/tasks/2026-12-27-edit-preview)
                 },
                 ...Permission.invocation(context),
               })
@@ -316,7 +316,7 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error)
 }
 
-function patchFile(change: Prepared, after = change.after): typeof FileDiff.Info.Type {
+function patchFile(change: Prepared, after = change.after, trim = true): typeof FileDiff.Info.Type { // kete_change
   const target = (change.type === "update" ? change.moveTarget : undefined)?.resource ?? change.target.resource
   const diff = fileDiff(
     change.target.absolute,
@@ -327,7 +327,7 @@ function patchFile(change: Prepared, after = change.after): typeof FileDiff.Info
   return {
     ...diff,
     file: target,
-    patch: trimDiff(diff.patch),
+    patch: trim ? trimDiff(diff.patch) : diff.patch, // kete_change
   }
 }
 

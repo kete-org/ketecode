@@ -130,6 +130,21 @@
         "icon": "$(kete-mark)"
       },
       {
+        "command": "kete.showProposedEdit",
+        "title": "Kete Code: Show the Edit Waiting for Approval",
+        "enablement": "kete.proposing"
+      },
+      {
+        "command": "kete.approveEdit",
+        "title": "Approve Edit",
+        "category": "Kete Code"
+      },
+      {
+        "command": "kete.rejectEdit",
+        "title": "Reject Edit",
+        "category": "Kete Code"
+      },
+      {
         "command": "kete.openSession",
         "title": "Kete Code: Open Session\u2026"
       },
@@ -197,6 +212,16 @@
           "command": "kete.revertFile",
           "when": "isInDiffEditor && kete.reviewing && resourceScheme =~ /^(file|kete-before)$/",
           "group": "navigation"
+        },
+        {
+          "command": "kete.approveEdit",
+          "when": "kete.proposing && (resourceScheme == kete-proposed || activeEditor == multiDiffEditor)",
+          "group": "navigation@1"
+        },
+        {
+          "command": "kete.rejectEdit",
+          "when": "kete.proposing && (resourceScheme == kete-proposed || activeEditor == multiDiffEditor)",
+          "group": "navigation@2"
         }
       ],
       "view/title": [
@@ -428,6 +453,12 @@
           "default": true,
           "order": 5,
           "markdownDescription": "Share the active file and selection with the chat as a context item that follows the editor. Only workspace files; `files.exclude` matches and secret files (`.env`, keys) are never shared."
+        },
+        "kete.chat.openProposedEdits": {
+          "type": "boolean",
+          "default": true,
+          "order": 6,
+          "markdownDescription": "When Kete Code asks before changing files, open the proposed change as a diff to approve or reject."
         },
         "kete.chat.notifications": {
           "type": "boolean",

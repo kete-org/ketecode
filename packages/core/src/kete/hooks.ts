@@ -57,6 +57,7 @@ import { Permission } from "../permission.js"
 import { Session } from "../session.js"
 import type { SessionSchema } from "../session/schema.js"
 import { KeteHooksRun } from "./hooks/run.js"
+import { KeteHooksClaude } from "./hooks/claude.js"
 import { KeteHooksSettings } from "./hooks/settings.js"
 import { KeteHooksTrust } from "./hooks/trust.js"
 import { KeteSandbox } from "./sandbox.js"
@@ -67,6 +68,7 @@ import { KeteSeatbelt } from "./sandbox/seatbelt.js"
 import { Shell } from "../shell.js"
 import { KeteToolEnv } from "./tool-env.js"
 import { KeteUnattendedPolicy } from "./unattended-policy.js"
+import { KeteManagedSettings } from "./managed-settings.js"
 
 type Event = KeteHooksSettings.Event
 type Entry = KeteHooksSettings.Entry
@@ -146,6 +148,9 @@ function resultText(content: unknown) {
     .map((item) => (Predicate.isObject(item) && item.type === "text" && typeof item.text === "string" ? item.text : ""))
     .join("\n")
 }
+
+const blocks = (event: Event, outcome: KeteHooksRun.Outcome) =>
+  event === "PreToolUse" && (outcome.kind !== "ok" || outcome.decision === "deny")
 
 // Session IDs below come from the runtime's own events and tool calls; `as SessionSchema.ID` only
 // re-applies the brand the plain event data lost.
@@ -260,16 +265,19 @@ export function make(deps: Deps = {}) {
           if (
             entry.type === "document" &&
             !userDocument(entry.path) &&
+            !KeteManagedSettings.is(entry) &&
             !(entry instanceof ConfigIntegration.Document) &&
             (entry.info.policies ?? []).some((policy) => policy.resource.startsWith("hooks:"))
           )
             yield* warnOnce(`project policy ${entry.path}`, "ignored hooks policy statements in project configuration", { file: entry.path })
         return [
           ...entries.flatMap((entry) =>
-            entry.type === "document" && userDocument(entry.path) ? (entry.info.policies ?? []) : [],
+            entry.type === "document" && userDocument(entry.path) && !KeteManagedSettings.is(entry) ? (entry.info.policies ?? []) : [],
           ),
           // An organization's statements arrive as integration documents (the OpenCode Console's, upstream v2.2)
           ...entries.flatMap((entry) => (entry instanceof ConfigIntegration.Document ? (entry.info.policies ?? []) : [])),
+          // The last match decides, so the administrator's come last.
+          ...entries.flatMap((entry) => (entry.type === "document" && KeteManagedSettings.is(entry) ? (entry.info.policies ?? []) : [])),
         ]
       })
       const availability = deps.availability ?? (() => Effect.runPromise(KeteSandbox.availability))
@@ -294,7 +302,7 @@ export function make(deps: Deps = {}) {
       const place = Effect.fnUntraced(function* (entries: ReadonlyArray<ConfigEntry>, entry: Entry, sessionID: string) {
         const settings = KeteSandbox.settingsFrom(entries, global.config, env)
         const available = yield* Effect.promise(() => availability())
-        const documents = entries.flatMap((item) => (item.type === "document" ? [{ path: item.path, hooks: item.info.kete?.hooks }] : []))
+        const documents = entries.flatMap((item) => (item.type === "document" ? [{ path: item.path, hooks: item.info.kete?.hooks, managed: KeteManagedSettings.is(item) }] : []))
         if (entry.source === "project" && entry.sandbox === false)
           yield* warnOnce(`project sandbox false ${entry.command}`, "ignored sandbox: false on a project hook (global config only)", {
             command: entry.command.slice(0, 200),
@@ -354,7 +362,7 @@ export function make(deps: Deps = {}) {
         const entries = yield* config.entries()
         if (KeteHooksSettings.disabledByPolicy(yield* policies(entries), event)) return { entries, selected: [] as Entry[] }
         const all = KeteHooksSettings.collect(
-          entries.flatMap((entry) => (entry.type === "document" ? [{ path: entry.path, hooks: entry.info.kete?.hooks }] : [])),
+          entries.flatMap((entry) => (entry.type === "document" ? [{ path: entry.path, hooks: entry.info.kete?.hooks, managed: KeteManagedSettings.is(entry) }] : [])),
           global.config,
         )
         const relevant = all.filter((entry) => entry.event === event && KeteHooksSettings.matches(entry, tool))
@@ -409,28 +417,41 @@ export function make(deps: Deps = {}) {
         return result(yes ? [...user, ...project] : user)
       })
 
-      const runAll = Effect.fnUntraced(function* (event: Event, sessionID: string, payload: Record<string, unknown>, tool?: string) {
+      const runAll = Effect.fnUntraced(function* (event: Event, sessionID: string, payload: Record<string, unknown>, tool?: string, input?: unknown) {
         const { entries, selected } = yield* select(event, sessionID, tool)
         const outcomes: Array<{ entry: Entry; outcome: KeteHooksRun.Outcome }> = []
         for (const entry of selected) {
           const where = yield* place(entries, entry, sessionID)
-          const outcome: KeteHooksRun.Outcome =
-            where.placement.kind === "refused"
-              ? { kind: "error", message: `not run: ${where.placement.reason}` }
-              : yield* KeteHooksRun.run({
-                  spawner: environment.spawner,
-                  command: entry.command,
-                  cwd,
-                  env: hookEnv(event, entry.source),
-                  payload: { event, session_id: sessionID, cwd, ...payload },
-                  timeout: entry.timeout,
-                  ...(where.sandbox ? { sandbox: where.sandbox } : {}),
-                })
-          if (outcome.kind === "error")
-            yield* Effect.logWarning("hook failed", { event, source: entry.source, command: entry.command.slice(0, 200), error: outcome.message })
-          outcomes.push({ entry, outcome })
+          const claude = entry.format === "claude"
+          // A Claude Code hook runs once per file of a patch; no payloads: it couldn't check the call.
+          // `input`: the whole tool input, where the payload has it cut; a cut one can't be translated.
+          const whole = input === undefined ? payload : { ...payload, tool_input: input }
+          const payloads = claude ? KeteHooksClaude.payloads(event, whole, { sessionID, cwd }) : [{ event, session_id: sessionID, cwd, ...payload }]
+          const results: KeteHooksRun.Outcome[] = []
+          if (where.placement.kind === "refused") results.push({ kind: "error", message: `not run: ${where.placement.reason}` })
+          else if (!payloads) results.push({ kind: "error", message: "can't check this tool's input" })
+          else
+            for (const item of payloads) {
+              const outcome = yield* KeteHooksRun.run({
+                spawner: environment.spawner,
+                command: entry.command,
+                cwd,
+                env: { ...hookEnv(event, entry.source), ...(claude ? { CLAUDE_PROJECT_DIR: cwd } : {}) },
+                payload: item,
+                timeout: entry.timeout,
+                ...(claude ? { interpret: KeteHooksClaude.interpret } : {}),
+                ...(where.sandbox ? { sandbox: where.sandbox } : {}),
+              })
+              results.push(outcome)
+              if (blocks(event, outcome)) break
+            }
+          for (const outcome of results) {
+            if (outcome.kind === "error")
+              yield* Effect.logWarning("hook failed", { event, source: entry.source, command: entry.command.slice(0, 200), error: outcome.message })
+            outcomes.push({ entry, outcome })
+          }
           // A PreToolUse hook that blocks ends the event: later hooks don't run.
-          if (event === "PreToolUse" && (outcome.kind !== "ok" || outcome.decision === "deny")) break
+          if (results.some((outcome) => blocks(event, outcome))) break
         }
         return outcomes
       })
@@ -478,7 +499,7 @@ export function make(deps: Deps = {}) {
             event.status === "completed"
               ? postResult(event.tool, event.input, "completed", resultText(event.result.content))
               : postResult(event.tool, event.input, "error", event.error.message)
-          const added = contexts("PostToolUse", yield* runAll("PostToolUse", event.sessionID, payload, event.tool))
+          const added = contexts("PostToolUse", yield* runAll("PostToolUse", event.sessionID, payload, event.tool, toolInput(event.input).value))
           if (added.length === 0) return
           const text = added.join("\n")
           if (event.status === "completed") {

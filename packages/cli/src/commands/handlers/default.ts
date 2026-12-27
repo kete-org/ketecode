@@ -18,6 +18,8 @@ import { findSession } from "../../session-target"
 import { errorMessage } from "../../util/error"
 import * as KetePermissionMode from "../../kete/permission-mode" // kete_change
 import { KeteAddDirCli } from "../../kete/add-dir" // kete_change
+import { KeteBundleTui } from "../../kete/bundle-tui" // kete_change
+import { KeteSkillCommand } from "../../kete/skill" // kete_change
 
 export default Runtime.handler(Commands, (input) =>
   Effect.gen(function* () {
@@ -120,6 +122,7 @@ export default Runtime.handler(Commands, (input) =>
         version: OPENCODE_VERSION,
         channel: process.env.OPENCODE_TUI_CHANNEL ?? OPENCODE_CHANNEL,
         highlights: OPENCODE_HIGHLIGHTS,
+        bundles: requestedServer === undefined ? KeteBundleTui.make(KeteSkillCommand.realDeps) : undefined, // kete_change: /bundle
       },
       server: {
         endpoint: server.endpoint,

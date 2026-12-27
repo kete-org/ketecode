@@ -1058,7 +1058,7 @@ existing plugin RPC route, so no endpoint or protocol change. Plan mode's allowl
 | `core/src/plugin/internal.ts` | Import; `KeteTodo.Plugin` last in `pre` | internal plugin registration list |
 | `tui/src/plugin/builtins.ts` | Import; `KeteTodo` in `builtins` | built-in TUI plugin list |
 | `app/src/composer/composer.tsx` | Import; `<KeteTodoDock />` before `ComposerEditor` | the composer has no slot above the editor |
-| `core/test/location-layer.test.ts` | `"todowrite"` in the two expected tool lists (marked) | the test lists every registered tool |
+| `core/test/location-layer.test.ts` | `"todowrite"` in the two expected tool lists (marked); also `"notebook"` (`core/src/kete/notebook.ts`, registered next to `WriteTool` in `core/src/plugin/internal.ts`) | the test lists every registered tool |
 | `tui/test/fixture/tui-client.ts` | A marked route answering `kete.todo/get` with an empty list | the fixture refuses unknown requests, and the TUI asks for the list when a session opens |
 
 **Sync checklist:** if upstream brings back a todo tool (`todowrite`) or a todo dock, drop Kete's and
@@ -1371,6 +1371,21 @@ unchanged.
 (`core/src/util/wildcard.ts`) and util `skill-source.ts` `frontmatter` mirrors
 `core/src/config/markdown.ts`; if either changes upstream, change the copy. If upstream starts scanning
 skills from other folders, update `list`.
+
+## Plugin bundles (feature/kete-plugin-install)
+
+`kete bundle …` (`cli/src/kete/bundle*.ts`, `source-fetch.ts` shared with `kete skill`; schema `kete/bundle.ts`) installs
+bundles into the folders and config keys upstream already reads. `kete plugin` stays upstream's.
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `cli/src/index.ts` | `bundle` handlers → `kete/bundle.ts` (one marked block) | the handler map is the only place a command's handler is registered |
+| `cli/src/commands/handlers/default.ts` | Passes `app.bundles` (`kete/bundle-tui.ts`) to the TUI unless `--server` is used | the TUI can't import the CLI |
+| `tui/src/context/runtime.tsx` | `TuiApp.bundles` | what the CLI hands the TUI is typed here |
+| `tui/src/plugin/builtins.ts` | Import; `KeteBundles` in `builtins` | builtin plugin registration list |
+
+**Sync checklist:** `bundle-plan.ts` writes agent and command files for `config/plugin/agent.ts` and `command.ts`: if
+their front-matter keys, name-from-path rule or `` !`…` `` pattern change upstream, check it still loads.
 
 ## Memory files (feature/memory-files)
 
@@ -1941,6 +1956,7 @@ message (fail closed). Windows keeps the identity check only. Tests inject the p
 | `core/src/environment/local.ts` | Import; marked blocks in `read`, `write`, `list` and `remove` delegating registered paths | `Files` takes a bare path, so a hook would reopen by path (the bug) |
 | `core/src/formatter.ts` | Import; one line at the top of `Formatter.file` returning `false` unless `KeteVerifiedOpen.formattable(filepath)` | the formatter runs by path and has no hook before it |
 | `core/src/tool/plugin/read.ts`, `write.ts`, `edit.ts`, `patch.ts` | Import; `KeteVerifiedOpen.scoped` as the last pipe of `execute` | each call needs its own registry and the clear error |
+| `core/src/tool/plugin/patch.ts` (`patchFile`), `core/test/tool-patch.test.ts` | The permission request's `files` keep the shared indentation that `trimDiff` removes; the result's don't | the editors apply the patch to the file to show the edit before it is made |
 
 **Sync checklist:** if upstream changes `Files.read/write/list/remove` in `local.ts` or adds another byte path for
 the file tools (any new `Files` method the tools call, or another process that touches a checked path), route it
@@ -2086,3 +2102,21 @@ and it showed `kete/local-models.ts` copying every model on each rebuild (it rea
 **Sync checklist:** a new way to start a program or read a file (environment, daemon, automation, plugin SDK) needs a row in
 `core/test/kete/job-{fs,spawn}-sites.test.ts` and, for commands, `kete/shell-guard.ts`; compare new `experimental` flags with
 `EXPERIMENTAL_GUARDED` in `util/src/kete/folder-trust.ts`.
+
+## Managed settings (E3, 2026-12-27)
+
+| File | What | Why |
+| --- | --- | --- |
+| `core/src/config/discovery.ts` | The system directory and the macOS preference domain are Kete's (`util/src/kete/managed-settings.ts`) | no fallback to OpenCode's locations |
+| `core/src/config.ts` | `load` calls `KeteManagedSettings.verify`; `loadPreferences` records the profile's text for it | upstream logs and skips an administrator's file it can't use, which lifts the restrictions |
+
+`core/test/config/config.test.ts` expects the new paths.
+
+## Untrusted TLS certificates (feature/proxy-ca)
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `core/src/model-retry.ts` | `policy` doesn't retry what `KeteTls.untrusted` recognises | the retry decision has no hook |
+| `core/src/session/to-session-error.ts` | The same failures get a message naming `NODE_EXTRA_CA_CERTS` | error text is built here |
+
+Tests: `core/test/kete/tls.test.ts`, `cli/test/kete/proxy.test.ts` (a real `kete run` behind a proxy).

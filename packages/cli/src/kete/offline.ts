@@ -3,7 +3,7 @@
 // once per process and inherited by any `kete serve` it starts:
 //
 // - `--offline` (before a `--`), `KETE_OFFLINE` (bridged to OPENCODE_OFFLINE) or `kete.offline` in
-//   the global config turns it on. An invalid KETE_OFFLINE value or a non-boolean `kete.offline`
+//   the global config or the administrator's settings (docs/managed-settings.md) turns it on. An invalid KETE_OFFLINE value or a non-boolean `kete.offline`
 //   counts as on: offline fails closed, a typo never silently puts a user back online.
 // - When on, the existing upstream switches OPENCODE_DISABLE_MODELS_FETCH (models.dev) and
 //   OPENCODE_DISABLE_AUTOUPDATE (update checks) are set too, so neither needs new code.
@@ -68,9 +68,19 @@ export function fromConfig(texts: readonly (string | undefined)[]): boolean {
   return values.at(-1) === "on"
 }
 
+/** Commands that run even when the administrator's settings can't be used: an upgrade may be what fixes them. */
+export const withoutSettings = (argv: readonly string[]) =>
+  argv[0] === "upgrade" || argv.some((argument) => ["--version", "-v", "--help", "-h"].includes(argument))
+
 /** Decides offline mode and, when on, sets the switches in `env` (in place). Returns whether it is on. */
-export function apply(env: Environment, argv: readonly string[], readConfig: () => readonly (string | undefined)[]): boolean {
-  const on = KeteOffline.enabled(env) || flagged(argv) || fromConfig(readConfig())
+export function apply(
+  env: Environment,
+  argv: readonly string[],
+  readConfig: () => readonly (string | undefined)[],
+  readManaged: () => readonly (string | undefined)[] = () => [],
+): boolean {
+  // The administrator's settings can turn it on whatever the user's say.
+  const on = KeteOffline.enabled(env) || flagged(argv) || fromConfig(readManaged()) || fromConfig(readConfig())
   if (!on) return false
   // An invalid value already means "on"; keep it as it is so the runtime reports the same thing.
   if (!KeteOffline.enabled(env)) env[KeteOffline.variable] = "1"

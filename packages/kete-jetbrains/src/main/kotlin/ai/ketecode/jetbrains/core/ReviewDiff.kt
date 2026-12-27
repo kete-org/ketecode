@@ -109,6 +109,22 @@ object ReviewDiff {
             FileDiff(file, patch, status)
         }
 
+    /** The file as the patch would leave it; a null `current` means the file doesn't exist. */
+    fun after(patch: String, current: String?): String =
+        reverse(parse(patch).map { hunk -> Hunk(hunk.newStart, hunk.oldStart, hunk.lines.map(::swap)) }, current ?: "")
+
+    private fun swap(line: Line) = when (line.kind) {
+        '+' -> line.copy(kind = '-')
+        '-' -> line.copy(kind = '+')
+        else -> line
+    }
+
+    /** Only the lines the patch carries, before and after: for a patch that doesn't fit the file. */
+    fun changedPart(patch: String): Pair<String, String> {
+        val lines = parse(patch).flatMap { it.lines }
+        return join(lines.filter { it.kind != '+' }) to join(lines.filter { it.kind != '-' })
+    }
+
     private fun coversWhole(hunk: Hunk, current: String?) =
         current == null || join(hunk.lines.filter { it.kind != '-' }) == current
 

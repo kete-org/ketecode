@@ -51,6 +51,24 @@ export function before(patch: string, current: string | undefined): string {
   return reverse(hunks, current)
 }
 
+/** The file as the patch would leave it; `current` undefined means the file doesn't exist. */
+export function after(patch: string, current: string | undefined): string {
+  return reverse(
+    parse(patch).map((hunk) => ({ oldStart: hunk.newStart, newStart: hunk.oldStart, lines: hunk.lines.map(swap) })),
+    current ?? "",
+  )
+}
+
+function swap(line: Line): Line {
+  return { ...line, kind: line.kind === "+" ? "-" : line.kind === "-" ? "+" : " " }
+}
+
+/** Only the lines the patch carries, before and after: for a patch that doesn't fit the file. */
+export function changedPart(patch: string) {
+  const lines = parse(patch).flatMap((hunk) => hunk.lines)
+  return { before: join(lines.filter((line) => line.kind !== "+")), after: join(lines.filter((line) => line.kind !== "-")) }
+}
+
 function coversWhole(hunk: Hunk, current: string | undefined) {
   // The whole file: its new side is exactly the current file (or the file is gone now).
   return current === undefined || join(hunk.lines.filter((line) => line.kind !== "-")) === current

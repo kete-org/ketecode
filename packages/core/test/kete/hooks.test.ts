@@ -15,6 +15,7 @@ import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
 import type { Plugin } from "@opencode/plugin/effect"
 import { KeteHooks } from "@opencode/core/kete/hooks"
+import { KeteManagedSettings } from "@opencode/core/kete/managed-settings"
 import { KeteHooksRun } from "@opencode/core/kete/hooks/run"
 import { KeteHooksSettings } from "@opencode/core/kete/hooks/settings"
 import { KeteHooksTrust } from "@opencode/core/kete/hooks/trust"
@@ -58,6 +59,7 @@ describe("settings", () => {
     expect(KeteHooksSettings.fingerprint(all.map((entry) => (entry.command === "say done" ? { ...entry, command: "say  done" } : entry)))).not.toBe(base)
     expect(KeteHooksSettings.fingerprint(all.map((entry) => (entry.timeout === 5 ? { ...entry, timeout: 6 } : entry)))).not.toBe(base)
     expect(KeteHooksSettings.fingerprint(all.map((entry) => (entry.timeout === 5 ? { ...entry, network: true } : entry)))).not.toBe(base)
+    expect(KeteHooksSettings.fingerprint(all.map((entry) => (entry.timeout === 5 ? { ...entry, format: "claude" } : entry)))).not.toBe(base)
     expect(KeteHooksSettings.fingerprint(all, [{ path: "scripts/hook.sh", sha256: "a".repeat(64) }])).not.toBe(base)
     expect(KeteHooksSettings.fingerprint(all, [{ path: "scripts/hook.sh", sha256: "a".repeat(64) }])).not.toBe(
       KeteHooksSettings.fingerprint(all, [{ path: "scripts/hook.sh", sha256: "b".repeat(64) }]),
@@ -196,6 +198,8 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     unattended?: boolean
     policies?: Array<{ action: string; resource: string; effect: "allow" | "deny" }>
     projectPolicies?: Array<{ action: string; resource: string; effect: "allow" | "deny" }>
+    /** The administrator's settings. */
+    managed?: any
     kete?: Record<string, unknown>
     sandbox?: "real" | "none"
     files?: Record<string, string>
@@ -236,7 +240,9 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
         ? [{ type: "document", path: path.join(workspace, ".kete", "p.json"), info: { policies: options.projectPolicies } }]
         : []),
       ...(options.kete ? [{ type: "document", path: path.join(globalDir, "k.json"), info: { kete: options.kete } }] : []),
+      ...(options.managed ? [{ type: "document", path: path.join(dir, "managed", "kete.json"), info: options.managed }] : []),
     ]
+    if (options.managed) KeteManagedSettings.mark([entries.at(-1) as any])
     for (const [name, content] of Object.entries(options.files ?? {})) {
       await fs.mkdir(path.dirname(path.join(workspace, name)), { recursive: true })
       await fs.writeFile(path.join(workspace, name), content, { mode: 0o755 })
@@ -282,8 +288,8 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     })
     const before = (tool: string, input: unknown = { command: "ls" }) =>
       Effect.runPromiseExit(toolHooks.get("execute.before")!({ tool, sessionID: "ses_1", input }))
-    const after = async (tool: string, text = "done") => {
-      const event: any = { tool, sessionID: "ses_1", status: "completed", input: {}, result: { content: [{ type: "text", text }] } }
+    const after = async (tool: string, text = "done", input: unknown = {}) => {
+      const event: any = { tool, sessionID: "ses_1", status: "completed", input, result: { content: [{ type: "text", text }] } }
       await Effect.runPromise(toolHooks.get("execute.after")!(event))
       return event.result.content.map((item: { text: string }) => item.text).join("\n")
     }
@@ -352,6 +358,12 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     expect(message(await slow.before("read"))).toContain("timed out after 1 s")
     expect(Date.now() - started).toBeLessThan(4500)
   }, 15_000)
+
+  test("a Claude Code hook after a write sees all of a large file", async () => {
+    const h = await setup({ user: { PostToolUse: [{ match: "write", format: "claude", command: "wc -c | tr -d ' '" }] } })
+    const text = await h.after("write", "done", { path: "big.ts", content: "x".repeat(100_000) })
+    expect(Number(/\n(\d+)\n/.exec(text)?.[1])).toBeGreaterThan(100_000)
+  })
 
   test("PostToolUse and UserPromptSubmit add context; credentials stay out of the environment", async () => {
     const h = await setup({
@@ -552,6 +564,30 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     expect(Exit.isFailure(await h.before("read"))).toBe(true)
   })
 
+  test('format: "claude": Claude Code\'s payload, a run per file of a patch, and the block still holds', async () => {
+    const h = await setup({
+      user: {
+        PreToolUse: [
+          {
+            match: "edit|write|patch",
+            format: "claude",
+            command: `cat >> "${"$"}CLAUDE_PROJECT_DIR/calls.jsonl"; echo >> "${"$"}CLAUDE_PROJECT_DIR/calls.jsonl"; if grep -q '"file_path":"[^"]*secret.env"' "${"$"}KETE_HOOK_INPUT"; then echo "protected" >&2; exit 2; fi`,
+          },
+        ],
+      },
+    })
+    const patchText = "*** Begin Patch\n*** Add File: a.ts\n+x\n*** Delete File: secret.env\n*** End Patch"
+    expect(message(await h.before("patch", { patchText }))).toContain("Blocked by a PreToolUse hook: protected")
+    const calls = (await fs.readFile(h.file("calls.jsonl"), "utf8")).trim().split("\n").map((line) => JSON.parse(line))
+    expect(calls.map((call) => [call.hook_event_name, call.tool_name, call.tool_input.file_path])).toEqual([
+      ["PreToolUse", "Write", h.file("a.ts")],
+      ["PreToolUse", "Edit", h.file("secret.env")],
+    ])
+    expect(Exit.isSuccess(await h.before("write", { path: "ok.ts", content: "x" }))).toBe(true)
+    // A patch the hook couldn't be shown is blocked, not let through.
+    expect(message(await h.before("patch", { patchText: "garbage" }))).toContain("can't check this tool's input")
+  })
+
   test("PreToolUse gets the whole input; output is escaped inside <hook>", async () => {
     const h = await setup({
       user: {
@@ -580,6 +616,22 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     // A sandboxed hook can still write in the workspace.
     const writes = await setup({ sandbox: "real", user: { PostToolUse: [{ command: `echo ok > "${"$"}KETE_PROJECT_DIR/out.txt"; cat "${"$"}KETE_PROJECT_DIR/out.txt"` }] } })
     expect(await writes.after("edit")).toContain("ok")
+  }, 30_000)
+
+  test.skipIf(!sandboxAvailable)("an installed bundle's Claude Code hook runs from the bundles folder, sandboxed, and blocks", async () => {
+    const h = await setup({
+      sandbox: "real",
+      user: { PreToolUse: [{ match: "shell", format: "claude", command: `"${process.execPath}" "${"$"}KETE_PROJECT_DIR/../config/bundles/demo/no-verify.js"` }] },
+    })
+    const folder = path.join(path.dirname(h.file("x")), "..", "config", "bundles", "demo")
+    await fs.mkdir(folder, { recursive: true })
+    await fs.writeFile(
+      path.join(folder, "no-verify.js"),
+      `const call = JSON.parse(require("fs").readFileSync(0, "utf8"))
+if (call.tool_name === "Bash" && call.tool_input.command.includes("--no-verify")) { console.error("no skipping hooks"); process.exit(2) }`,
+    )
+    expect(message(await h.before("shell", { command: "git commit --no-verify" }))).toContain("Blocked by a PreToolUse hook: no skipping hooks")
+    expect(Exit.isSuccess(await h.before("shell", { command: "git status" }))).toBe(true)
   }, 30_000)
 
   test("an organization policy in the documented form ({action: sandbox_off}) stops unsandboxed hooks", async () => {
@@ -616,6 +668,18 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
       policies: [{ action: "tool.use", resource: "hooks:*", effect: "deny" }],
     })
     expect(Exit.isSuccess(await h.before("read"))).toBe(true)
+  })
+
+  test("the administrator's settings: a policy turns the user's hooks off, and their own hooks need no trust", async () => {
+    const off = await setup({
+      user: { PreToolUse: [{ command: "exit 2" }] },
+      policies: [{ action: "tool.use", resource: "hooks:*", effect: "allow" }],
+      managed: { policies: [{ action: "tool.use", resource: "hooks:*", effect: "deny" }] },
+    })
+    expect(Exit.isSuccess(await off.before("read"))).toBe(true)
+    const own = await setup({ managed: { kete: { hooks: { PreToolUse: [{ command: "exit 2" }] } } }, ask: false })
+    expect(Exit.isSuccess(await own.before("read"))).toBe(false)
+    expect(own.asked).toEqual([])
   })
 
   test("job mode registers nothing", async () => {
