@@ -2095,3 +2095,12 @@ and it showed `kete/local-models.ts` copying every model on each rebuild (it rea
 | `core/src/config.ts` | `load` calls `KeteManagedSettings.verify`; `loadPreferences` records the profile's text for it | upstream logs and skips an administrator's file it can't use, which lifts the restrictions |
 
 `core/test/config/config.test.ts` expects the new paths.
+
+## Untrusted TLS certificates (feature/proxy-ca)
+
+| File | Change | Why no seam |
+| --- | --- | --- |
+| `core/src/model-retry.ts` | `policy` doesn't retry what `KeteTls.untrusted` recognises | the retry decision has no hook |
+| `core/src/session/to-session-error.ts` | The same failures get a message naming `NODE_EXTRA_CA_CERTS` | error text is built here |
+
+Tests: `core/test/kete/tls.test.ts`, `cli/test/kete/proxy.test.ts` (a real `kete run` behind a proxy).

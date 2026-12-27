@@ -19,6 +19,8 @@ changelog (`packages/kete-vscode/CHANGELOG.md`).
 - **Settings an administrator controls:** a file such as `/etc/kete/kete.json`, or a macOS device management profile,
   sets rules that users and projects can't override. Kete Code doesn't start if that file can't be used. The old
   inherited location (`/etc/opencode`, `ai.opencode.managed`) is no longer read. See `docs/managed-settings.md`.
+- **Behind a company proxy:** a certificate Kete Code doesn't trust now fails at once and says how to add your
+  company's CA, instead of retrying. `docs/network.md` lists the proxy and certificate settings.
 
 ## 0.3.0
 
