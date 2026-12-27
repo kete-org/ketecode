@@ -507,6 +507,7 @@ describe("LocationServiceMap", () => {
             "glob",
             "grep",
             "memory", // kete_change: kete/auto-memory.ts
+            "notebook", // kete_change: Jupyter notebooks by cell (kete/notebook.ts)
             "patch",
             "present_plan", // kete_change: kete/plan-approval.ts
             "question",
@@ -530,6 +531,7 @@ describe("LocationServiceMap", () => {
             "glob",
             "grep",
             "memory", // kete_change: kete/auto-memory.ts
+            "notebook", // kete_change: Jupyter notebooks by cell (kete/notebook.ts)
             "patch",
             "present_plan", // kete_change: kete/plan-approval.ts
             "question",

@@ -177,14 +177,14 @@ const secretTool = (item: SessionMessage.AssistantTool) => {
       ? field("command").flatMap(words)
       : item.name === "patch"
         ? field("patchText").flatMap(patchFiles)
-        : ["read", "edit", "write", "grep", "glob"].includes(item.name)
+        : ["read", "edit", "write", "notebook", "grep", "glob"].includes(item.name)
           ? [...field("path"), ...field("include")]
           : []
   return targets.some((target) => KeteShellRisk.credential(target))
 }
 
 // The tools whose input holds the file's new content: only the path is sent.
-const CONTENT_TOOLS = new Set(["edit", "write", "patch"])
+const CONTENT_TOOLS = new Set(["edit", "write", "patch", "notebook"])
 
 /** An edit's input without its content: the path when it has one. */
 const secretInput = (input: unknown) =>
