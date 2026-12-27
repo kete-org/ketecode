@@ -55,8 +55,12 @@ describe("calls", () => {
 
   test("the hook sees what the tool acts on: no field can be given twice, and ~ is the home folder", () => {
     // The tool drops keys it doesn't know, so an extra `file_path` would only mislead the hook.
-    expect(calls("write", { path: ".env", file_path: "ok.txt", content: "x" })).toBeUndefined()
-    expect(calls("edit", { path: "a", oldString: "a", newString: "secret", new_string: "fine" })).toBeUndefined()
+    expect(calls("write", { path: ".env", file_path: "ok.txt", content: "secret", new_string: "fine" })).toEqual([
+      { tool_name: "Write", tool_input: { file_path: at(".env"), content: "secret" } },
+    ])
+    expect(calls("edit", { path: "a", oldString: "a", newString: "secret", new_string: "fine", content: "fine" })).toEqual([
+      { tool_name: "Edit", tool_input: { file_path: at("a"), old_string: "a", new_string: "secret" } },
+    ])
     expect(calls("read", { path: "~/.ssh/id_rsa" })![0]!.tool_input.file_path).toBe(path.join(home, ".ssh/id_rsa"))
     expect(calls("patch", { patchText: "*** Begin Patch\n*** Delete File: ~/x\n*** End Patch" })![0]!.tool_input.file_path).toBe(path.join(home, "x"))
   })

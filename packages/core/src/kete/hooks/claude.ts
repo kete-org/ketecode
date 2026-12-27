@@ -11,6 +11,15 @@ import { Result } from "effect"
 import { Global } from "@opencode/util/global"
 import { Patch } from "@opencode/util/patch"
 import { FileAccess } from "../../file-access.js"
+import { EditTool } from "../../tool/plugin/edit.js"
+import { GlobTool } from "../../tool/plugin/glob.js"
+import { GrepTool } from "../../tool/plugin/grep.js"
+import { ReadTool } from "../../tool/plugin/read.js"
+import { ShellTool } from "../../tool/plugin/shell.js"
+import { WebFetchTool } from "../../tool/plugin/webfetch.js"
+import { WebSearchTool } from "../../tool/plugin/websearch.js"
+import { WriteTool } from "../../tool/plugin/write.js"
+import { KeteNotebook } from "../notebook.js"
 import { KeteHooksRun } from "./run.js"
 
 export interface Call {
@@ -39,6 +48,19 @@ const tools: Record<string, { name: string; fields?: Record<string, string>; req
   websearch: { name: "WebSearch", required: "query" },
 }
 
+/** The fields each tool really has. Read when needed: these modules may still be loading when this one is. */
+const inputs: Record<string, () => object> = {
+  shell: () => ShellTool.Input.fields,
+  read: () => ReadTool.Input.fields,
+  write: () => WriteTool.Input.fields,
+  edit: () => EditTool.Input.fields,
+  notebook: () => KeteNotebook.Input.fields,
+  glob: () => GlobTool.Input.fields,
+  grep: () => GrepTool.Input.fields,
+  webfetch: () => WebFetchTool.Input.fields,
+  websearch: () => WebSearchTool.Input.fields,
+}
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
 
@@ -52,10 +74,10 @@ export function calls(tool: string, input: unknown, cwd: string, home = Global.P
   const known = Object.hasOwn(tools, tool) ? tools[tool] : undefined
   if (!known) return [{ tool_name: tool, tool_input: isRecord(input) ? input : {} }]
   if (!isRecord(input) || typeof input[known.required] !== "string") return undefined
-  // A tool ignores fields it doesn't have; here one named like a translated field would hide the real value.
-  const names = Object.values(known.fields ?? {})
-  if (Object.keys(input).some((key) => names.includes(key))) return undefined
-  const renamed = Object.entries(input).map(([key, value]): [string, unknown] => {
+  // A tool ignores fields it doesn't have. The hook must not see them: a `new_string` or `file_path` the model added
+  // would stand in for the real value.
+  const fields = inputs[tool]!()
+  const renamed = Object.entries(input).filter(([key]) => Object.hasOwn(fields, key)).map(([key, value]): [string, unknown] => {
     const name = known.fields?.[key] ?? key
     return [name, name === "file_path" || name === "notebook_path" ? resolve(String(value)) : value]
   })

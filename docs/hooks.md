@@ -126,7 +126,8 @@ reads; stdout is read up to 64 KiB, stderr up to 16 KiB.
 
 A Claude Code hook looks for other field names than Kete Code's, so on its own it would find nothing to
 check and let every call through. With `"format": "claude"` it gets Claude Code's payload:
-`hook_event_name`, `tool_name` (`Bash`, `Read`, `Write`, `Edit`, `Glob`, `Grep`, `WebFetch`, `WebSearch`; other
+`hook_event_name`, `tool_name` (`Bash`, `Read`, `Write`, `Edit`, `Glob`, `Grep`, `WebFetch`, `WebSearch`,
+`NotebookEdit`; other
 tools keep their own name) and `tool_input` with `file_path`, `old_string`, `new_string` and absolute paths, plus
 `CLAUDE_PROJECT_DIR`. `match` still takes Kete Code's tool names (`edit|write|patch`).
 
@@ -134,6 +135,8 @@ tools keep their own name) and `tool_input` with `file_path`, `old_string`, `new
   files included, as `Edit`), and one block stops the whole patch. `timeout` is per run.
 - Its JSON answers work: `hookSpecificOutput.permissionDecision` and `additionalContext`, `continue: false`.
   `"ask"` blocks the call: a hook can't raise a question here.
+- `notebook` is `NotebookEdit`, and `Read` when it only views. `match` can't tell them apart, so a hook on it runs for
+  both and has to check `tool_name`.
 - As with every `PreToolUse` hook, an exit code other than 0 or 2 blocks the call (Claude Code lets it through).
 
 ## Hooks from a repository

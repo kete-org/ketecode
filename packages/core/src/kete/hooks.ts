@@ -417,14 +417,16 @@ export function make(deps: Deps = {}) {
         return result(yes ? [...user, ...project] : user)
       })
 
-      const runAll = Effect.fnUntraced(function* (event: Event, sessionID: string, payload: Record<string, unknown>, tool?: string) {
+      const runAll = Effect.fnUntraced(function* (event: Event, sessionID: string, payload: Record<string, unknown>, tool?: string, input?: unknown) {
         const { entries, selected } = yield* select(event, sessionID, tool)
         const outcomes: Array<{ entry: Entry; outcome: KeteHooksRun.Outcome }> = []
         for (const entry of selected) {
           const where = yield* place(entries, entry, sessionID)
           const claude = entry.format === "claude"
           // A Claude Code hook runs once per file of a patch; no payloads: it couldn't check the call.
-          const payloads = claude ? KeteHooksClaude.payloads(event, payload, { sessionID, cwd }) : [{ event, session_id: sessionID, cwd, ...payload }]
+          // `input`: the whole tool input, where the payload has it cut; a cut one can't be translated.
+          const whole = input === undefined ? payload : { ...payload, tool_input: input }
+          const payloads = claude ? KeteHooksClaude.payloads(event, whole, { sessionID, cwd }) : [{ event, session_id: sessionID, cwd, ...payload }]
           const results: KeteHooksRun.Outcome[] = []
           if (where.placement.kind === "refused") results.push({ kind: "error", message: `not run: ${where.placement.reason}` })
           else if (!payloads) results.push({ kind: "error", message: "can't check this tool's input" })
@@ -497,7 +499,7 @@ export function make(deps: Deps = {}) {
             event.status === "completed"
               ? postResult(event.tool, event.input, "completed", resultText(event.result.content))
               : postResult(event.tool, event.input, "error", event.error.message)
-          const added = contexts("PostToolUse", yield* runAll("PostToolUse", event.sessionID, payload, event.tool))
+          const added = contexts("PostToolUse", yield* runAll("PostToolUse", event.sessionID, payload, event.tool, toolInput(event.input).value))
           if (added.length === 0) return
           const text = added.join("\n")
           if (event.status === "completed") {

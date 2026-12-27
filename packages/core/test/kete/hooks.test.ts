@@ -288,8 +288,8 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     })
     const before = (tool: string, input: unknown = { command: "ls" }) =>
       Effect.runPromiseExit(toolHooks.get("execute.before")!({ tool, sessionID: "ses_1", input }))
-    const after = async (tool: string, text = "done") => {
-      const event: any = { tool, sessionID: "ses_1", status: "completed", input: {}, result: { content: [{ type: "text", text }] } }
+    const after = async (tool: string, text = "done", input: unknown = {}) => {
+      const event: any = { tool, sessionID: "ses_1", status: "completed", input, result: { content: [{ type: "text", text }] } }
       await Effect.runPromise(toolHooks.get("execute.after")!(event))
       return event.result.content.map((item: { text: string }) => item.text).join("\n")
     }
@@ -358,6 +358,12 @@ describe.skipIf(!posix)("the plugin with real commands", () => {
     expect(message(await slow.before("read"))).toContain("timed out after 1 s")
     expect(Date.now() - started).toBeLessThan(4500)
   }, 15_000)
+
+  test("a Claude Code hook after a write sees all of a large file", async () => {
+    const h = await setup({ user: { PostToolUse: [{ match: "write", format: "claude", command: "wc -c | tr -d ' '" }] } })
+    const text = await h.after("write", "done", { path: "big.ts", content: "x".repeat(100_000) })
+    expect(Number(/\n(\d+)\n/.exec(text)?.[1])).toBeGreaterThan(100_000)
+  })
 
   test("PostToolUse and UserPromptSubmit add context; credentials stay out of the environment", async () => {
     const h = await setup({
