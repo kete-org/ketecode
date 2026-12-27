@@ -10,6 +10,7 @@ import { parse } from "jsonc-parser"
 import { Brand } from "@opencode/util/kete/brand"
 import { KeteAccount } from "@opencode/util/kete/account"
 import { KeteBilling } from "@opencode/util/kete/billing"
+import { printable } from "@opencode/util/kete/share"
 import { KeteRuntimeRegistration } from "@opencode/util/kete/runtime-registration"
 import { KeteSyncApprovals } from "@opencode/util/kete/sync/approvals"
 import { KeteSyncCache } from "@opencode/util/kete/sync/cache"
@@ -40,6 +41,8 @@ export async function login(
     open?: (url: string) => Promise<void>
     timeout?: number
     ssh: boolean
+    /** `kete org switch`: the only organization this sign-in may end in. */
+    organization?: { readonly id: string; readonly name: string }
   },
 ) {
   const previous = await KeteAccount.read(io.account).catch(() => undefined)
@@ -49,8 +52,12 @@ export async function login(
   const verifier = CliLogin.pkce()
   const state = CliLogin.state()
   const device = CliLogin.deviceName()
-  const callback = CliLogin.listen({ state, port: input.port, timeout: input.timeout })
-  const url = CliLogin.authorizeURL({ platform, port: callback.port, state, challenge: verifier.challenge, device })
+  // By id: names can repeat, and `kete login` would forget the chosen organization.
+  const command = input.organization
+    ? `${Brand.cliName} org switch ${printable(input.organization.id)}`
+    : `${Brand.cliName} login`
+  const callback = CliLogin.listen({ state, port: input.port, timeout: input.timeout, command })
+  const url = CliLogin.authorizeURL({ platform, port: callback.port, state, challenge: verifier.challenge, device, organization: input.organization?.id })
 
   io.print(`Signing in to ${Brand.displayName} at ${platform}`)
   if (previous) io.print(`You are signed in to ${previous.organization.name}; signing in again replaces that account.`)
@@ -60,14 +67,23 @@ export async function login(
   io.print("")
   if (input.ssh && input.port === undefined)
     io.print(
-      `This looks like an SSH session. If your browser runs on another machine, cancel and run \`${Brand.cliName} login --port <port>\`, then forward it with \`ssh -L <port>:127.0.0.1:<port> <host>\`.`,
+      `This looks like an SSH session. If your browser runs on another machine, cancel and run \`${command} --port <port>\`, then forward it with \`ssh -L <port>:127.0.0.1:<port> <host>\`.`,
     )
   if (input.open) await input.open(url).catch(() => io.warn("Could not open a browser; open the URL above yourself."))
   io.print(`Waiting for approval (times out in ${Math.round((input.timeout ?? CliLogin.callbackTimeout) / 60_000)} minutes)...`)
 
   const token = await callback.code
-    .then((code) => CliLogin.exchange({ platform, code, verifier: verifier.verifier, device, fetch: io.fetch }))
+    .then((code) => CliLogin.exchange({ platform, code, verifier: verifier.verifier, device, fetch: io.fetch, command }))
     .finally(callback.close)
+  if (input.organization && token.organization.id !== input.organization.id) {
+    const left = await CliLogin.revoke({ platform, key: token.api_key, fetch: io.fetch }).then(
+      () => "",
+      () => ` Revoke key ${token.key_id} in the portal at ${platform}.`,
+    )
+    throw new CliLogin.LoginError(
+      `The platform signed in to another organization instead of ${printable(input.organization.name)}, so nothing changed here.${left}`,
+    )
+  }
   const saved = await KeteAccount.save(
     io.account,
     {

@@ -78,6 +78,18 @@ export const mcpPresets = Spec.make("presets", {
   description: "List the built-in MCP server presets (add one with `kete mcp add <preset>`)",
 })
 
+const browserParams = {
+  port: Flag.Int("port").pipe(
+    Flag.withDescription("Fixed local port for the browser callback, e.g. to forward it with ssh -L (default: a random free port)"),
+    Flag.withSchema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1024), Schema.isLessThanOrEqualTo(65_535))),
+    Flag.optional,
+  ),
+  noBrowser: Flag.Boolean("no-browser").pipe(
+    Flag.withDescription("Print the sign-in URL without opening a browser"),
+    Flag.withDefault(false),
+  ),
+}
+
 export const specs = [
   Spec.make("login", {
     description: `Sign in to your ${Brand.displayName} account in the browser (for model provider keys, use \`${Brand.cliName} auth login\`)`,
@@ -86,15 +98,7 @@ export const specs = [
         Flag.withDescription(`${Brand.displayName} platform URL (default: KETE_PLATFORM_URL, then kete.platform.url in your config, then ${Brand.urls.platform})`),
         Flag.optional,
       ),
-      port: Flag.Int("port").pipe(
-        Flag.withDescription("Fixed local port for the browser callback, e.g. to forward it with ssh -L (default: a random free port)"),
-        Flag.withSchema(Schema.Int.check(Schema.isGreaterThanOrEqualTo(1024), Schema.isLessThanOrEqualTo(65_535))),
-        Flag.optional,
-      ),
-      noBrowser: Flag.Boolean("no-browser").pipe(
-        Flag.withDescription("Print the sign-in URL without opening a browser"),
-        Flag.withDefault(false),
-      ),
+      ...browserParams,
     },
   }),
   Spec.make("logout", {
@@ -137,6 +141,24 @@ export const specs = [
     },
   }),
   Spec.make("billing", { description: `Open your organization's ${Brand.displayName} billing page in the browser` }),
+  Spec.make("org", {
+    description: `List your ${Brand.displayName} organizations, or switch to another`,
+    commands: [
+      Spec.make("list", {
+        description: "List the organizations you belong to",
+        params: {
+          format: Flag.Literals("format", ["default", "json"]).pipe(Flag.withDescription("Output format"), Flag.withDefault("default")),
+        },
+      }),
+      Spec.make("switch", {
+        description: "Sign in to another of your organizations, in the browser; the current key is revoked afterwards",
+        params: {
+          organization: Argument.String("organization").pipe(Argument.withDescription("The organization's name or id")),
+          ...browserParams,
+        },
+      }),
+    ],
+  }),
   Spec.make("sandbox", {
     description: `Show whether the shell commands the agent runs go through ${Brand.displayName}'s OS sandbox (docs/sandbox.md)`,
     params: {
