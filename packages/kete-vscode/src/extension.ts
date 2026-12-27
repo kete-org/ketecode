@@ -816,7 +816,7 @@ function proposedTabs(shown: NonNullable<State["proposed"]>) {
     .filter((tab) =>
       tab.input instanceof TabInputTextDiff
         ? shown.keys.includes(tab.input.modified.toString())
-        : // The stable API doesn't describe the multi-file diff editor's tabs: only its title is known (VS Code adds the number of files).
+        : // The stable API doesn't describe the multi-file diff editor's tabs: only its title is known (the editor adds the number of files).
           shown.keys.length > 2 && tab.label.startsWith(shown.title),
     )
 }
